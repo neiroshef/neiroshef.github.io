@@ -160,15 +160,22 @@ a:hover {
 }
 
 .brand-logo {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #14532d 0%, #65a30d 100%);
-  color: #f7fee7;
-  display: grid;
-  place-items: center;
-  box-shadow: 0 3px 10px rgba(21, 128, 61, 0.3);
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: #07100a;
+  border: 1.5px solid rgba(132, 204, 22, 0.52);
+  overflow: hidden;
+  display: block;
+  box-shadow: 0 3px 12px rgba(132, 204, 22, 0.24);
   flex-shrink: 0;
+}
+
+.brand-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .brand-text {
@@ -911,19 +918,76 @@ a:hover {
 }
 
 .inline-nav-link {
-  display: inline;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   background: var(--primary-soft);
   color: var(--primary-text);
   border: 1px solid var(--accent-border);
-  border-radius: 6px;
-  padding: 1px 7px;
-  font-size: 0.94em;
+  border-radius: 7px;
+  padding: 1px 8px;
+  font-size: 0.93em;
   font-weight: 700;
+  vertical-align: baseline;
+  transition: all 0.14s ease;
 }
 
 .inline-nav-link:hover {
   background: var(--primary);
   color: var(--primary-fg);
+}
+
+.inline-vpn-link {
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
+  color: var(--teal-text);
+}
+
+.inline-vpn-link:hover {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #071409;
+}
+
+.hero-top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.btn-vpn {
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
+  color: var(--teal-text);
+}
+
+.btn-vpn:hover {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #071409;
+}
+
+.vpn-quick-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 15px;
+  border-radius: 12px;
+  background: var(--teal-soft);
+  border: 1px solid var(--teal-border);
+  color: var(--teal-text);
+  font-size: 13.5px;
+}
+
+.vpn-quick-strip strong {
+  color: var(--text);
+}
+
+.rich-h2, .rich-h3 {
+  scroll-margin-top: calc(var(--topbar-h) + 18px);
 }
 
 /* Vault Images (decrypted dynamically into blob: URLs) */

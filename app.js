@@ -220,7 +220,7 @@
 
     setUnlockBusy(true);
     try {
-      const keysResp = await fetch("keys.json?v=2", { cache: "no-cache" });
+      const keysResp = await fetch("keys.json?v=3", { cache: "no-cache" });
       if (!keysResp.ok) throw new Error("Не удалось загрузить файл проверки ключей.");
       const keysData = await keysResp.json();
 
@@ -238,7 +238,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=2", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=3", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -269,7 +269,7 @@
     if (state.mediaLoading || state.mediaLoaded || !state.masterCryptoKey) return;
     state.mediaLoading = true;
     try {
-      const resp = await fetch("vault-media.enc?v=2");
+      const resp = await fetch("vault-media.enc?v=3");
       if (!resp.ok) return;
       const decrypted = await decryptVaultBytes(state.masterCryptoKey, await resp.arrayBuffer());
       const plain = new Uint8Array(decrypted);
@@ -329,7 +329,8 @@
         if (b.type === "heading") {
           const tag = b.level <= 2 ? "h2" : "h3";
           const cls = b.level <= 2 ? "rich-h2" : "rich-h3";
-          return `<${tag} class="${cls}">${escapeHtml(b.text)}</${tag}>`;
+          const idAttr = b.anchorId ? ` id="${escapeHtml(b.anchorId)}"` : "";
+          return `<${tag} class="${cls}"${idAttr}>${escapeHtml(b.text)}</${tag}>`;
         }
         if (b.type === "p") {
           return `<p class="rich-p">${b.html}</p>`;
@@ -619,8 +620,27 @@
     }
   }
 
+  function getDeviceVpnAnchor() {
+    return state.device === "iphone" ? "vpn-iphone" : "vpn-lantern";
+  }
+
+  function renderStage2VpnStrip() {
+    const devLabel = state.device === "iphone" ? "для iPhone" : "для Android / ПК";
+    return `
+      <div class="vpn-quick-strip">
+        <span>🌐 <strong>Не открывается сайт платформы?</strong> Включите бесплатный VPN ${devLabel} — настройка занимает 2 минуты.</span>
+        <button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Открыть бесплатный VPN &rarr;</button>
+      </div>
+    `;
+  }
+
   function renderStageBodyHTML(st, nextStage) {
-    const extraTop = st.id === "stage-2" ? renderSavedEmailQuickBar() : st.id === "stage-3" ? renderPlatformSimulatorHTML() : "";
+    const extraTop =
+      st.id === "stage-2"
+        ? `${renderSavedEmailQuickBar()}${renderStage2VpnStrip()}`
+        : st.id === "stage-3"
+        ? renderPlatformSimulatorHTML()
+        : "";
     const extraBottom = st.id === "stage-1" ? renderEmailHelperHTML() : "";
 
     if (state.readMode === "wizard" && Array.isArray(st.steps) && st.steps.length > 1) {
@@ -738,7 +758,10 @@
             <h1>Пошаговое получение доступа</h1>
             <p class="club-hero-sub">Пройдите 3 коротких этапа (~7 минут). Выберите ваше устройство ниже — скриншоты, стрелки и тренажёр автоматически подстроятся под ваш экран.</p>
           </div>
-          <button type="button" class="btn btn-outline btn-sm" data-jump-tab="help">Что-то не получается?</button>
+          <div class="hero-top-actions">
+            <button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Бесплатный VPN</button>
+            <button type="button" class="btn btn-outline btn-sm" data-jump-tab="help">Что-то не получается?</button>
+          </div>
         </div>
 
         <div class="progress-box">
@@ -889,6 +912,11 @@
               <ol class="ts-steps">
                 ${item.steps.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}
               </ol>
+              ${
+                ["trace-id", "flow-bonus", "cant-open"].includes(item.id)
+                  ? `<div><button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Открыть инструкцию по бесплатному VPN &rarr;</button></div>`
+                  : ""
+              }
             </div>
           </div>
         `
@@ -1243,11 +1271,18 @@
       if (jumpBtn) {
         const t = jumpBtn.dataset.jumpTab;
         const sub = jumpBtn.dataset.jumpSub;
+        const anchor = jumpBtn.dataset.jumpAnchor;
         if (sub) {
           state.bonusSub = sub;
           renderBonusesTab();
         }
         switchTab(t);
+        if (anchor) {
+          setTimeout(() => {
+            const target = document.getElementById(anchor);
+            if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+          }, 80);
+        }
         return;
       }
 
