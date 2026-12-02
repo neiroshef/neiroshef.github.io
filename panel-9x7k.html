@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Панель ключей · НейроШеф</title>
+  <link rel="icon" type="image/png" href="favicon.png?v=3" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #08110c; --surface: #0f1d15; --surface-2: #16291f;
+      --border: #213d2e; --border-strong: #2e5440;
+      --text: #edf7f0; --text-2: #bad4c3; --muted: #84a892;
+      --primary: #84cc16; --primary-hover: #a3e635; --primary-fg: #071409;
+      --primary-soft: rgba(132,204,22,0.15); --primary-text: #bef264;
+      --danger: #f87171; --danger-bg: rgba(248,113,113,0.14);
+      --ok: #4ade80; --ok-bg: rgba(74,222,128,0.14);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; overflow-x: hidden; }
+    body { font-family: var(--sans); background: var(--bg); color: var(--text); line-height: 1.5; min-height: 100vh; }
+
+    /* Lock Screen */
+    .gate { min-height: 100vh; display: grid; place-items: center; padding: 20px 14px; background: radial-gradient(600px 320px at 50% -10%, rgba(132,204,22,0.13), transparent 70%), var(--bg); }
+    .gate-card { width: 100%; max-width: 430px; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 15px; box-shadow: 0 24px 60px rgba(0,0,0,0.65); }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo { width: 40px; height: 40px; border-radius: 11px; overflow: hidden; border: 1.5px solid rgba(132,204,22,0.5); flex-shrink: 0; }
+    .brand-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .brand-name { font-weight: 800; font-size: 16px; line-height: 1.15; }
+    .brand-sub { font-size: 11.5px; color: var(--muted); }
+    .gate-card h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+    .pass-wrap { position: relative; display: flex; align-items: center; }
+    .pass-wrap input { width: 100%; height: 48px; padding: 0 72px 0 14px; border-radius: 11px; border: 1.5px solid var(--border-strong); background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 15px; outline: none; }
+    .pass-wrap input:focus { border-color: var(--primary); }
+    .eye-btn { position: absolute; right: 8px; height: 32px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); font-size: 12px; font-weight: 700; cursor: pointer; }
+    .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); cursor: pointer; user-select: none; }
+    .err-box { padding: 10px 12px; border-radius: 10px; background: var(--danger-bg); border: 1px solid rgba(248,113,113,0.4); color: var(--danger); font-size: 13px; font-weight: 650; }
+
+    /* Main Panel */
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 18px 14px 64px; display: flex; flex-direction: column; gap: 16px; }
+    .head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 12px 14px; }
+    .stat-label { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+    .stat-val { font-size: 22px; font-weight: 850; font-family: var(--mono); margin-top: 2px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 13px; min-width: 0; }
+    .card h2 { margin: 0; font-size: 17px; }
+    input[type="text"] { flex: 1; min-width: 200px; height: 44px; padding: 0 13px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--text); font-size: 14.5px; outline: none; }
+    input[type="text"]:focus { border-color: var(--primary); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 15px; border-radius: 10px; border: 1px solid transparent; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .btn-primary { background: var(--primary); color: var(--primary-fg); }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-outline { background: var(--surface-2); border-color: var(--border-strong); color: var(--text); }
+    .btn-outline:hover { border-color: var(--primary); }
+    .btn-danger { background: var(--danger-bg); border-color: rgba(248,113,113,0.4); color: var(--danger); }
+    .btn-sm { padding: 7px 11px; font-size: 12.5px; border-radius: 8px; }
+    .btn-full { width: 100%; padding: 12px; font-size: 15px; }
+
+    /* Pool Switcher (PC #1-500 vs Phone #501-1000) */
+    .pool-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 11px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+    .pool-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pool-pill { padding: 7px 12px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2); font-size: 12.5px; font-weight: 750; cursor: pointer; }
+    .pool-pill.active { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); }
+
+    .issued-box { background: var(--surface-2); border: 1.5px solid var(--primary); border-radius: 14px; padding: 15px; display: flex; flex-direction: column; gap: 11px; }
+    .big-key { font-family: var(--mono); font-size: 26px; font-weight: 900; letter-spacing: 0.06em; color: var(--primary); }
+    .msg-pre { margin: 0; padding: 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; word-break: break-word; color: var(--text-2); }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab { padding: 6px 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); font-size: 12.5px; font-weight: 700; cursor: pointer; }
+    .tab.active { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
+    th, td { padding: 9px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { font-size: 11px; text-transform: uppercase; color: var(--muted); }
+    .code-cell { font-family: var(--mono); font-weight: 800; letter-spacing: 0.04em; white-space: nowrap; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+    .b-free { background: var(--surface-2); color: var(--muted); }
+    .b-issued { background: var(--ok-bg); color: var(--ok); }
+    .b-revoked { background: var(--danger-bg); color: var(--danger); }
+    .b-owner { background: var(--primary-soft); color: var(--primary-text); }
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #f8fafc; color: #0f172a; padding: 10px 18px; border-radius: 10px; font-weight: 700; font-size: 13.5px; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 99; max-width: calc(100vw - 24px); text-align: center; }
+    .toast.show { opacity: 1; }
+
+    @media (max-width: 640px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .big-key { font-size: 22px; }
+      .btn-issue-mobile { width: 100%; }
+      .issued-actions .btn { flex: 1 1 auto; white-space: normal; }
+    }
+  </style>
+</head>
+<body>
+  <!-- ADMIN PASSWORD LOCK SCREEN -->
+  <main id="gate" class="gate">
+    <form id="loginForm" class="gate-card" novalidate>
+      <div class="brand">
+        <span class="brand-logo"><img src="avatar.webp?v=3" alt="НейроШеф" /></span>
+        <div>
+          <div class="brand-name">НейроШеф · Админ</div>
+          <div class="brand-sub">Защищённая панель выдачи ключей</div>
+        </div>
+      </div>
+      <h1>Вход владельца</h1>
+      <div class="pass-wrap">
+        <input type="password" id="passInput" placeholder="Мастер-пароль панели" autocomplete="current-password" required />
+        <button type="button" class="eye-btn" id="toggleEye">Показать</button>
+      </div>
+      <label class="check-row">
+        <input type="checkbox" id="rememberPass" checked />
+        Запомнить пароль на этом устройстве
+      </label>
+      <div id="loginErr" class="err-box" hidden></div>
+      <button type="submit" class="btn btn-primary btn-full" id="loginBtn">Расшифровать панель</button>
+    </form>
+  </main>
+
+  <!-- UNLOCKED ADMIN PANEL -->
+  <div id="panel" class="wrap" hidden>
+    <div class="head">
+      <div class="brand">
+        <span class="brand-logo"><img src="avatar.webp?v=3" alt="НейроШеф" /></span>
+        <div>
+          <div class="brand-name">Менеджер ключей · НейроШеф</div>
+          <div class="brand-sub">Ключ владельца: <strong id="ownerCode" style="font-family:var(--mono);color:var(--primary)"></strong></div>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn btn-outline btn-sm" id="exportKeysJsonBtn">⬇️ keys.json</button>
+        <button class="btn btn-outline btn-sm" id="exportBackupBtn">💾 Копия</button>
+        <label class="btn btn-outline btn-sm" style="margin:0">
+          📂 Импорт
+          <input type="file" id="importBackupInput" accept=".json" hidden />
+        </label>
+        <button class="btn btn-danger btn-sm" id="logoutBtn">Выйти</button>
+      </div>
+    </div>
+
+    <div class="pool-bar">
+      <div style="font-size:12.5px;color:var(--text-2)"><strong>Диапазон выдачи</strong> (чтобы телефон и ПК не пересекались):</div>
+      <div class="pool-pills">
+        <button type="button" class="pool-pill" data-pool="pc">💻 ПК (#1–500)</button>
+        <button type="button" class="pool-pill" data-pool="mobile">📱 Телефон (#501–1000)</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="stat-label">В диапазоне</div><div class="stat-val" id="stPoolTotal">500</div></div>
+      <div class="stat"><div class="stat-label">Свободно</div><div class="stat-val" id="stFree" style="color:var(--primary)">0</div></div>
+      <div class="stat"><div class="stat-label">Выдано</div><div class="stat-val" id="stIssued" style="color:var(--ok)">0</div></div>
+      <div class="stat"><div class="stat-label">Отозвано</div><div class="stat-val" id="stRevoked" style="color:var(--danger)">0</div></div>
+    </div>
+
+    <div class="card">
+      <h2>1. Выдать ключ покупателю на Авито</h2>
+      <div class="row">
+        <input type="text" id="buyerNoteInput" placeholder="Имя покупателя / номер заказа (необязательно)" />
+        <button class="btn btn-primary btn-issue-mobile" id="issueBtn">+ Выдать следующий ключ</button>
+      </div>
+
+      <div class="issued-box" id="latestIssuedBox" hidden>
+        <div class="row" style="justify-content:space-between">
+          <div>
+            <div style="font-size:11.5px;color:var(--muted);font-weight:700">ВЫДАННЫЙ КЛЮЧ:</div>
+            <div class="big-key" id="latestKeyCode"></div>
+            <div style="font-size:12.5px;color:var(--text-2)" id="latestKeyMeta"></div>
+          </div>
+          <div class="row issued-actions">
+            <button class="btn btn-primary btn-sm" id="copyFullMsgBtn">📋 Сообщение для Авито</button>
+            <button class="btn btn-outline btn-sm" id="copyShortMsgBtn">🔗 Ссылка + ключ</button>
+            <button class="btn btn-outline btn-sm" id="copyOnlyKeyBtn">🔑 Ключ</button>
+          </div>
+        </div>
+        <pre class="msg-pre" id="latestMsgPreview"></pre>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2>2. Реестр ключей и отзыв</h2>
+        <div class="tabs" id="filterTabs">
+          <button class="tab active" data-filter="issued">Выданные</button>
+          <button class="tab" data-filter="free">Свободные</button>
+          <button class="tab" data-filter="revoked">Отозванные</button>
+          <button class="tab" data-filter="all">Все</button>
+        </div>
+      </div>
+      <input type="text" id="searchKeysInput" placeholder="Поиск по ключу NS-... или имени покупателя..." />
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Ключ</th><th>Статус</th><th>Покупатель</th><th>Дата</th><th>Действия</th></tr>
+          </thead>
+          <tbody id="keysTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      "use strict";
+      const PORTAL_URL = "https://neiroshef.github.io/";
+      const ITERS = 200000;
+      const PASS_STORAGE = "ns_admin_pass_v1";
+      const LEDGER_STORAGE = "ns_club_admin_ledger_v1";
+      const POOL_STORAGE = "ns_admin_pool_v1";
+
+      let RECORDS = [];
+      let ledger = {};
+      try { ledger = JSON.parse(localStorage.getItem(LEDGER_STORAGE) || "{}"); } catch {}
+      let activePool = localStorage.getItem(POOL_STORAGE) || (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ? "mobile" : "pc");
+      let activeFilter = "issued";
+      let searchQuery = "";
+      let lastIssued = null;
+
+      const $ = s => document.querySelector(s);
+
+      function toast(msg) {
+        const el = $("#toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(window._tt);
+        window._tt = setTimeout(() => el.classList.remove("show"), 2200);
+      }
+
+      async function copyText(txt, okMsg) {
+        try { await navigator.clipboard.writeText(txt); }
+        catch {
+          const ta = document.createElement("textarea");
+          ta.value = txt; document.body.appendChild(ta); ta.select();
+          document.execCommand("copy"); ta.remove();
+        }
+        toast(okMsg);
+      }
+
+      function saveLedger() {
+        try { localStorage.setItem(LEDGER_STORAGE, JSON.stringify(ledger)); } catch {}
+      }
+
+      function inActivePool(rec) {
+        if (rec.role !== "buyer") return false;
+        return activePool === "mobile" ? rec.seq >= 501 : rec.seq >= 1 && rec.seq <= 500;
+      }
+
+      function getState(rec) {
+        const ov = ledger[rec.code] || {};
+        return { ...rec, status: ov.status || rec.status, note: ov.note !== undefined ? ov.note : rec.note, issuedAt: ov.issuedAt || "" };
+      }
+
+      function buildFullAvitoMsg(code) {
+        return [
+          "Спасибо за покупку! 🎉",
+          "",
+          "Ваш персональный доступ к платформе с ИИ и личному кабинету готов:",
+          "🌐 Ссылка: " + PORTAL_URL,
+          "🔑 Ваш личный ключ: " + code,
+          "",
+          "Внутри собрано все: доступ к платформе с ИИ, пошаговая инструкция под iPhone, Android и ПК, помощник по частым вопросам, интерактивная база на 1000 промптов, PDF-сборник и бонус по видео. Ключ сохранится в браузере автоматически.",
+          "",
+          "Если возникнут вопросы с подключением или использованием платформы - пожалуйста, обращайтесь 🙂"
+        ].join("\n");
+      }
+
+      function buildShortAvitoMsg(code) {
+        return "🌐 Ссылка: " + PORTAL_URL + "\n🔑 Ваш личный ключ: " + code;
+      }
+
+      async function unlockAdmin(pass, silent = false) {
+        const err = $("#loginErr");
+        if (!silent) err.hidden = true;
+        const btn = $("#loginBtn");
+        btn.disabled = true;
+        btn.textContent = "Расшифровываем...";
+        try {
+          const resp = await fetch("admin-vault.enc?v=1", { cache: "no-cache" });
+          if (!resp.ok) throw new Error("vault_fetch_failed");
+          const buf = new Uint8Array(await resp.arrayBuffer());
+          const salt = buf.subarray(0, 16);
+          const iv = buf.subarray(16, 28);
+          const ctWithTag = buf.subarray(28);
+          const passKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass.trim()), "PBKDF2", false, ["deriveKey"]);
+          const aesKey = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: ITERS, hash: "SHA-256" }, passKey, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+          const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, aesKey, ctWithTag);
+          RECORDS = JSON.parse(new TextDecoder("utf-8").decode(plain));
+
+          if ($("#rememberPass").checked) {
+            try { localStorage.setItem(PASS_STORAGE, pass.trim()); } catch {}
+          }
+          $("#gate").hidden = true;
+          $("#panel").hidden = false;
+          const owner = RECORDS.find(r => r.role === "owner");
+          if (owner) $("#ownerCode").textContent = owner.code;
+          render();
+          return true;
+        } catch {
+          try { localStorage.removeItem(PASS_STORAGE); } catch {}
+          if (!silent) {
+            err.textContent = "Неверный мастер-пароль. Проверьте раскладку и символы.";
+            err.hidden = false;
+          }
+          return false;
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Расшифровать панель";
+        }
+      }
+
+      function render() {
+        document.querySelectorAll("[data-pool]").forEach(b => b.classList.toggle("active", b.dataset.pool === activePool));
+        const all = RECORDS.map(getState);
+        const poolBuyers = all.filter(inActivePool);
+        $("#stPoolTotal").textContent = poolBuyers.length;
+        $("#stFree").textContent = poolBuyers.filter(r => r.status === "free").length;
+        $("#stIssued").textContent = all.filter(r => r.role === "buyer" && r.status === "issued").length;
+        $("#stRevoked").textContent = all.filter(r => r.role === "buyer" && r.status === "revoked").length;
+
+        const q = searchQuery.trim().toLowerCase();
+        const list = all.filter(r => {
+          if (activeFilter === "free" && !inActivePool(r)) return false;
+          if (activeFilter !== "all" && r.status !== activeFilter) return false;
+          if (q) return r.code.toLowerCase().includes(q) || (r.note || "").toLowerCase().includes(q) || String(r.seq).includes(q);
+          return true;
+        });
+
+        const shown = list.slice(0, 120);
+        const tbody = $("#keysTbody");
+        if (!shown.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px">Пока нет ключей в этом разделе</td></tr>';
+          return;
+        }
+
+        const labels = { free: ["Свободен", "b-free"], issued: ["Выдан", "b-issued"], revoked: ["Отозван", "b-revoked"], owner: ["Владелец", "b-owner"] };
+        tbody.innerHTML = shown.map(r => {
+          const [lbl, cls] = labels[r.status] || [r.status, "b-free"];
+          const acts = r.role === "owner"
+            ? '<button class="btn btn-outline btn-sm" data-copy-code="' + r.code + '">Ключ</button>'
+            : '<button class="btn btn-outline btn-sm" data-copy-msg="' + r.code + '">Текст</button> '
+              + (r.status === "revoked"
+                ? '<button class="btn btn-outline btn-sm" data-restore="' + r.code + '">Вернуть</button>'
+                : '<button class="btn btn-danger btn-sm" data-revoke="' + r.code + '">Отозвать</button>');
+          return "<tr><td>" + r.seq + '</td><td class="code-cell">' + r.code + '</td><td><span class="badge ' + cls + '">' + lbl + "</span></td><td>" + (r.note || "—") + '</td><td style="color:var(--muted);font-size:12px">' + (r.issuedAt || "—") + '</td><td><div class="row" style="gap:5px">' + acts + "</div></td></tr>";
+        }).join("");
+      }
+
+      $("#toggleEye").addEventListener("click", () => {
+        const inp = $("#passInput");
+        const show = inp.type === "password";
+        inp.type = show ? "text" : "password";
+        $("#toggleEye").textContent = show ? "Скрыть" : "Показать";
+      });
+
+      $("#loginForm").addEventListener("submit", e => {
+        e.preventDefault();
+        unlockAdmin($("#passInput").value, false);
+      });
+
+      $("#logoutBtn").addEventListener("click", () => {
+        try { localStorage.removeItem(PASS_STORAGE); } catch {}
+        RECORDS = [];
+        $("#panel").hidden = true;
+        $("#gate").hidden = false;
+        $("#passInput").value = "";
+        toast("Вы вышли из админ-панели");
+      });
+
+      document.querySelectorAll("[data-pool]").forEach(b => {
+        b.addEventListener("click", () => {
+          activePool = b.dataset.pool;
+          try { localStorage.setItem(POOL_STORAGE, activePool); } catch {}
+          render();
+        });
+      });
+
+      $("#issueBtn").addEventListener("click", () => {
+        const nextFree = RECORDS.map(getState).find(r => inActivePool(r) && r.status === "free");
+        if (!nextFree) { toast("В этом диапазоне свободные ключи закончились — переключите диапазон!"); return; }
+        const note = $("#buyerNoteInput").value.trim() || ("Заказ #" + nextFree.seq);
+        const now = new Date().toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+        ledger[nextFree.code] = { status: "issued", note, issuedAt: now };
+        saveLedger();
+        lastIssued = nextFree.code;
+        $("#buyerNoteInput").value = "";
+        $("#latestKeyCode").textContent = nextFree.code;
+        $("#latestKeyMeta").textContent = note + " · #" + nextFree.seq + " · " + now;
+        $("#latestMsgPreview").textContent = buildFullAvitoMsg(nextFree.code);
+        $("#latestIssuedBox").hidden = false;
+        activeFilter = "issued";
+        document.querySelectorAll("#filterTabs .tab").forEach(t => t.classList.toggle("active", t.dataset.filter === "issued"));
+        render();
+        toast("Ключ " + nextFree.code + " выдан!");
+      });
+
+      $("#copyFullMsgBtn").addEventListener("click", () => { if (lastIssued) copyText(buildFullAvitoMsg(lastIssued), "Сообщение для Авито скопировано!"); });
+      $("#copyShortMsgBtn").addEventListener("click", () => { if (lastIssued) copyText(buildShortAvitoMsg(lastIssued), "Ссылка и ключ скопированы!"); });
+      $("#copyOnlyKeyBtn").addEventListener("click", () => { if (lastIssued) copyText(lastIssued, "Ключ скопирован!"); });
+
+      document.querySelectorAll("#filterTabs .tab").forEach(t => {
+        t.addEventListener("click", () => {
+          activeFilter = t.dataset.filter;
+          document.querySelectorAll("#filterTabs .tab").forEach(x => x.classList.toggle("active", x === t));
+          render();
+        });
+      });
+
+      $("#searchKeysInput").addEventListener("input", e => { searchQuery = e.target.value; render(); });
+
+      document.addEventListener("click", e => {
+        const c = e.target.closest("[data-copy-code]");
+        if (c) return copyText(c.dataset.copyCode, "Ключ скопирован!");
+        const m = e.target.closest("[data-copy-msg]");
+        if (m) return copyText(buildFullAvitoMsg(m.dataset.copyMsg), "Сообщение для Авито скопировано!");
+        const rev = e.target.closest("[data-revoke]");
+        if (rev) {
+          const code = rev.dataset.revoke;
+          const cur = ledger[code] || {};
+          ledger[code] = { ...cur, status: "revoked" };
+          saveLedger(); render();
+          toast("Ключ " + code + " отозван! Скачайте keys.json для обновления.");
+          return;
+        }
+        const res = e.target.closest("[data-restore]");
+        if (res) {
+          const code = res.dataset.restore;
+          const cur = ledger[code] || {};
+          ledger[code] = { ...cur, status: cur.issuedAt ? "issued" : "free" };
+          saveLedger(); render();
+          toast("Ключ " + code + " восстановлен!");
+        }
+      });
+
+      $("#exportKeysJsonBtn").addEventListener("click", () => {
+        const keysMap = {};
+        for (const r of RECORDS.map(getState)) {
+          if (r.status !== "revoked") keysMap[r.id] = r.wrapped;
+        }
+        const obj = { v: 1, iters: 100000, count: Object.keys(keysMap).length, keys: keysMap };
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: "application/json" }));
+        a.download = "keys.json"; a.click();
+        toast("Скачан keys.json (" + obj.count + " активных ключей)");
+      });
+
+      $("#exportBackupBtn").addEventListener("click", () => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(ledger, null, 2)], { type: "application/json" }));
+        a.download = "neiroshef_ledger_backup.json"; a.click();
+        toast("Резервная копия сохранена!");
+      });
+
+      $("#importBackupInput").addEventListener("change", e => {
+        const f = e.target.files[0]; if (!f) return;
+        const rd = new FileReader();
+        rd.onload = () => { try { ledger = JSON.parse(rd.result); saveLedger(); render(); toast("Учёт восстановлен!"); } catch { toast("Ошибка файла"); } };
+        rd.readAsText(f);
+      });
+
+      const savedPass = localStorage.getItem(PASS_STORAGE);
+      if (savedPass) {
+        $("#passInput").value = savedPass;
+        unlockAdmin(savedPass, true);
+      }
+    })();
+  </script>
+</body>
+</html>
