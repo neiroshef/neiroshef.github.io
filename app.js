@@ -238,7 +238,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=3", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=4", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -634,6 +634,35 @@
     `;
   }
 
+  function renderStage3NextBox() {
+    const core = state.core;
+    return `
+      <div class="stage3-next-box">
+        <div class="stage3-next-head">
+          <h3>🎁 Ваши бонусы уже открыты в этом кабинете</h3>
+          <p>Не нужно придумывать запросы с нуля — выберите готовые промпты или перейдите к видео-бонусу:</p>
+        </div>
+        <div class="stage3-next-grid">
+          <div class="next-mini-card">
+            <strong>🎨 База 1000 промптов</strong>
+            <p>250 шаблонов для фото, ретуши, портретов и карточек WB/Ozon + 750 для текста и бизнеса.</p>
+            <button type="button" class="btn btn-primary btn-sm" data-jump-tab="prompts">Открыть базу &rarr;</button>
+          </div>
+          <div class="next-mini-card">
+            <strong>🎬 Бонус: бесплатные видео</strong>
+            <p>Пошаговый гайд по генерации видео и фото на топовых моделях из России.</p>
+            <button type="button" class="btn btn-outline btn-sm" data-jump-tab="bonuses" data-jump-sub="flow">Открыть видео-бонус &rarr;</button>
+          </div>
+          <div class="next-mini-card">
+            <strong>📘 PDF-сборник v2.0</strong>
+            <p>259 страниц с примерами «До / После», оглавлением и таблицей лучших моделей.</p>
+            <a class="btn btn-outline btn-sm" href="${escapeHtml(core.links.pdfUrl)}" target="_blank" rel="noopener noreferrer">Скачать PDF &nearr;</a>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderStageBodyHTML(st, nextStage) {
     const extraTop =
       st.id === "stage-2"
@@ -641,7 +670,7 @@
         : st.id === "stage-3"
         ? renderPlatformSimulatorHTML()
         : "";
-    const extraBottom = st.id === "stage-1" ? renderEmailHelperHTML() : "";
+    const extraBottom = st.id === "stage-1" ? renderEmailHelperHTML() : st.id === "stage-3" ? renderStage3NextBox() : "";
 
     if (state.readMode === "wizard" && Array.isArray(st.steps) && st.steps.length > 1) {
       const idx = Math.max(0, Math.min(state.stageStepIdx[st.id] || 0, st.steps.length - 1));
