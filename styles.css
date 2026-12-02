@@ -1562,69 +1562,6 @@ a:hover {
   gap: 8px;
 }
 
-/* ==================== STAGE 3 NEXT-STEPS BONUS CARDS ==================== */
-.stage3-next-box {
-  margin-top: 10px;
-  padding: 18px;
-  border-radius: 16px;
-  background: var(--surface-2);
-  border: 1px solid var(--border-strong);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.stage3-next-head {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.stage3-next-head h3 {
-  margin: 0;
-  font-size: 16.5px;
-}
-
-.stage3-next-head p {
-  margin: 0;
-  font-size: 13.5px;
-  color: var(--text-secondary);
-}
-
-.stage3-next-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 12px;
-}
-
-.next-mini-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 13px;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.next-mini-card strong {
-  font-size: 14.5px;
-  line-height: 1.3;
-}
-
-.next-mini-card p {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--text-secondary);
-  line-height: 1.45;
-  flex: 1;
-}
-
-.next-mini-card .btn {
-  width: 100%;
-  margin-top: 4px;
-}
-
 /* ==================== ACCORDION (CAPABILITIES & TROUBLESHOOTER) ==================== */
 .section-block-head {
   display: flex;
