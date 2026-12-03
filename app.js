@@ -994,7 +994,7 @@
         </div>
       </div>
       <div class="prompts-frame-wrap">
-        <iframe id="promptsIframe" class="prompts-iframe" title="База 1000 промптов НейроШеф" loading="lazy"></iframe>
+        <iframe id="promptsIframe" class="prompts-iframe" title="База 1000 промптов НейроШеф" allow="clipboard-write; clipboard-read" loading="lazy"></iframe>
       </div>
     `;
   }
@@ -1069,6 +1069,28 @@
   }
 
   // ==================== NAVIGATION & LIGHTBOX ====================
+  // Listen for clipboard fallback requests from embedded Prompts iframe
+  window.addEventListener("message", async (e) => {
+    if (!e.data || e.data.type !== "neiroshef-copy" || typeof e.data.text !== "string") return;
+    if (e.origin && !e.origin.includes("stproton.github.io") && !e.origin.includes("127.0.0.1") && !e.origin.includes("localhost")) return;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(e.data.text);
+        return;
+      }
+    } catch {}
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = e.data.text;
+      ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    } catch {}
+  });
+
   function switchTab(tabName) {
     state.tab = tabName;
     $$(".portal-tab").forEach((s) => s.classList.toggle("active", s.id === `tab-${tabName}`));
