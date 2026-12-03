@@ -922,6 +922,8 @@
 
   function renderHelpTab() {
     const core = state.core;
+    const helpBadge = document.getElementById("helpCountBadge");
+    if (helpBadge) helpBadge.textContent = String(core.troubleshooter.length);
     const cardsHtml = core.troubleshooter
       .map(
         (item, idx) => `
