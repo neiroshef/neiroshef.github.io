@@ -784,81 +784,90 @@
       )
       .join("");
 
+    const roadmapHtml = stages
+      .map((s) => {
+        const isDone = state.doneStages.has(s.id);
+        const hint =
+          s.num === 1
+            ? "Если уже есть — пропустите и жмите Шаг 2"
+            : s.num === 2
+            ? "Прямая ссылка на платформу с ИИ и вход"
+            : "Выбор моделей, фото, текст и тренажёр";
+        return `
+          <a class="roadmap-step ${isDone ? "is-done" : ""} ${s.num === 2 ? "is-key" : ""}" href="#${s.id}">
+            <span class="roadmap-num">${isDone ? "✓" : s.num}</span>
+            <span class="roadmap-body">
+              <strong>${escapeHtml(s.title)}</strong>
+              <small>${hint}</small>
+            </span>
+            <span class="roadmap-arrow" aria-hidden="true">&rarr;</span>
+          </a>
+        `;
+      })
+      .join("");
+
     $("#startMount").innerHTML = `
-      <div class="club-hero">
+      <div class="club-hero club-hero-compact">
         <div class="club-hero-top">
           <div>
-            <h1>Пошаговое получение доступа</h1>
-            <p class="club-hero-sub">Пройдите 3 коротких этапа (несколько минут). Выберите ваше устройство ниже — скриншоты, стрелки и тренажёр автоматически подстроятся под ваш экран.</p>
+            <h1>Быстрый запуск за 3 шага</h1>
+            <p class="club-hero-sub">Нажмите на нужный шаг ниже — или идите по порядку. Все скриншоты подстраиваются под ваше устройство.</p>
           </div>
           <div class="hero-top-actions">
             <button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Бесплатный VPN</button>
-            <button type="button" class="btn btn-outline btn-sm" data-jump-tab="help">Что-то не получается?</button>
+            <button type="button" class="btn btn-outline btn-sm" data-asst-open="1">💬 Помощник</button>
           </div>
         </div>
 
-        <div class="progress-box">
-          <div class="progress-head">
-            <span>Прогресс запуска: ${doneCount} из ${stages.length} этапов</span>
+        <div class="roadmap-grid" aria-label="Маршрут запуска за 3 шага">
+          ${roadmapHtml}
+        </div>
+
+        <div class="controls-row-compact">
+          <div class="device-pills">
+            <button type="button" class="device-pill ${state.device === "iphone" ? "active" : ""}" data-set-device="iphone">📱 iPhone</button>
+            <button type="button" class="device-pill ${state.device === "android" ? "active" : ""}" data-set-device="android">🤖 Android</button>
+            <button type="button" class="device-pill ${state.device === "pc" ? "active" : ""}" data-set-device="pc">💻 ПК</button>
+          </div>
+
+          <div class="mode-pills">
+            <button type="button" class="mode-pill ${state.readMode === "list" ? "active" : ""}" data-set-mode="list">📄 Списком</button>
+            <button type="button" class="mode-pill ${state.readMode === "wizard" ? "active" : ""}" data-set-mode="wizard">👆 Пошагово</button>
+          </div>
+        </div>
+
+        <div class="progress-mini">
+          <div class="progress-mini-head">
+            <span>Прогресс: ${doneCount} из ${stages.length}</span>
             <span>${pct}%</span>
           </div>
           <div class="progress-bar-track">
             <div class="progress-bar-fill" style="width:${pct}%"></div>
           </div>
         </div>
-
-        <div class="controls-grid">
-          <div class="device-bar">
-            <span class="device-bar-label">Ваше устройство (меняет скриншоты и тренажёр):</span>
-            <div class="device-pills">
-              <button type="button" class="device-pill ${state.device === "iphone" ? "active" : ""}" data-set-device="iphone">📱 iPhone / iPad</button>
-              <button type="button" class="device-pill ${state.device === "android" ? "active" : ""}" data-set-device="android">🤖 Android</button>
-              <button type="button" class="device-pill ${state.device === "pc" ? "active" : ""}" data-set-device="pc">💻 ПК (Windows / Mac)</button>
-            </div>
-          </div>
-
-          <div class="device-bar">
-            <span class="device-bar-label">Режим чтения шагов:</span>
-            <div class="mode-pills">
-              <button type="button" class="mode-pill ${state.readMode === "list" ? "active" : ""}" data-set-mode="list">📄 Списком</button>
-              <button type="button" class="mode-pill ${state.readMode === "wizard" ? "active" : ""}" data-set-mode="wizard">👆 Пошагово (1 шаг = 1 экран)</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="device-tips-card">
-          <div class="device-tips-title">💡 ${escapeHtml(dev.badge)}:</div>
-          <ul class="device-tips-list">
-            ${dev.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}
-          </ul>
-        </div>
       </div>
 
-      <nav class="jump-nav" aria-label="Быстрый переход по этапам">
-        <a class="jump-pill" href="#sec-intro">Введение</a>
-        ${stages
-          .map(
-            (s) =>
-              `<a class="jump-pill ${state.doneStages.has(s.id) ? "done" : ""}" href="#${s.id}">${state.doneStages.has(s.id) ? "✓ " : ""}Этап ${s.num}</a>`
-          )
-          .join("")}
-        <a class="jump-pill" href="#platformSimulator">🎮 Тренажёр</a>
-        <a class="jump-pill" href="#sec-caps">Все возможности</a>
-        <button type="button" class="jump-pill" data-jump-tab="prompts">База 1000 промптов</button>
-        <button type="button" class="jump-pill" data-jump-tab="bonuses" data-jump-sub="vpn">Бесплатный VPN</button>
-      </nav>
-
-      <article class="stage-card" id="sec-intro">
-        <div class="stage-head">
-          <div>
-            <span class="stage-badge">Перед стартом</span>
-            <h2>Что вы получите и что понадобится</h2>
+      <div class="acc-item intro-accordion" id="sec-intro" data-acc>
+        <button type="button" class="acc-trigger" data-acc-toggle>
+          <span class="acc-left">
+            <span class="acc-icon" aria-hidden="true">💡</span>
+            <span class="acc-title-wrap">
+              <span class="acc-cat">${escapeHtml(dev.badge)} · Перед стартом</span>
+              <span>Памятка, советы под ваше устройство и что входит в доступ</span>
+            </span>
+          </span>
+          <svg class="acc-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="acc-panel">
+          <div class="device-tips-card" style="margin-bottom:14px">
+            <div class="device-tips-title">💡 ${escapeHtml(dev.badge)}:</div>
+            <ul class="device-tips-list">
+              ${dev.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}
+            </ul>
           </div>
-        </div>
-        <div class="stage-body">
           ${renderBlocksHTML(core.main.intro, "intro")}
         </div>
-      </article>
+      </div>
 
       ${stagesHtml}
 
@@ -873,7 +882,7 @@
       <div class="review-banner">
         <div>
           <h3>Всё получилось и нейросети заработали?</h3>
-          <p>Буду очень благодарен за пару слов в отзыве на Авито — это помогает развивать сборник и держать доступ бесплатным и актуальным.</p>
+          <p>Буду очень благодарен за пару слов в отзыве на Авито — если захотите прикрепить фото, добавьте, пожалуйста, готовую сгенерированную картинку, а не скриншот браузера 🙂</p>
         </div>
         <a class="btn btn-primary" href="${escapeHtml(core.links.avitoReviewUrl)}" target="_blank" rel="noopener noreferrer">Оставить отзыв на Авито &rarr;</a>
       </div>
