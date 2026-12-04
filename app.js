@@ -1526,6 +1526,19 @@
     if (box) box.scrollTop = box.scrollHeight;
   }
 
+  function scrollAssistantToLatestBot() {
+    const box = $("#assistantMessages");
+    if (!box) return;
+    const msgs = box.querySelectorAll(".asst-msg.bot");
+    const lastBot = msgs[msgs.length - 1];
+    if (!lastBot) return;
+    // Scroll cleanly to the TOP of the new bot answer so the heading & step 1 are always visible!
+    const boxRect = box.getBoundingClientRect();
+    const msgRect = lastBot.getBoundingClientRect();
+    const targetTop = Math.max(0, box.scrollTop + (msgRect.top - boxRect.top) - 12);
+    box.scrollTo({ top: targetTop, behavior: "smooth" });
+  }
+
   function resetAssistantChat() {
     const box = $("#assistantMessages");
     const asst = state.core && state.core.assistant;
@@ -1650,7 +1663,7 @@
 
       if (exactItem) {
         box.insertAdjacentHTML("beforeend", buildBotAnswerHtml(exactItem, []));
-        scrollAssistantBottom();
+        scrollAssistantToLatestBot();
         return;
       }
 
@@ -1670,7 +1683,7 @@
             </div>
           `
         );
-        scrollAssistantBottom();
+        scrollAssistantToLatestBot();
         return;
       }
 
@@ -1698,7 +1711,7 @@
         const alts = isAmbiguous ? hits.slice(1, 4).filter((h) => h.score >= 6.5).map((h) => h.item) : [];
         box.insertAdjacentHTML("beforeend", buildBotAnswerHtml(top.item, alts));
       }
-      scrollAssistantBottom();
+      scrollAssistantToLatestBot();
     }, 170);
   }
 
