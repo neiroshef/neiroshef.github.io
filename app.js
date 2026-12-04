@@ -789,7 +789,7 @@
         <div class="club-hero-top">
           <div>
             <h1>Пошаговое получение доступа</h1>
-            <p class="club-hero-sub">Пройдите 3 коротких этапа (~7 минут). Выберите ваше устройство ниже — скриншоты, стрелки и тренажёр автоматически подстроятся под ваш экран.</p>
+            <p class="club-hero-sub">Пройдите 3 коротких этапа (несколько минут). Выберите ваше устройство ниже — скриншоты, стрелки и тренажёр автоматически подстроятся под ваш экран.</p>
           </div>
           <div class="hero-top-actions">
             <button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Бесплатный VPN</button>
