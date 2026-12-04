@@ -808,18 +808,8 @@
     const roadmapHtml = stages
       .map((s) => {
         const isDone = state.doneStages.has(s.id);
-        const title =
-          s.num === 1
-            ? escapeHtml(s.title)
-            : s.num === 2
-            ? "Доступ на платформе с ИИ"
-            : "Делаем первый запрос";
-        const hint =
-          s.num === 1
-            ? "Строго только эта почта (если есть — жмите Шаг 2)"
-            : s.num === 2
-            ? "Вход и подтверждение через письмо на почту"
-            : "Как выбрать модель для фото, текста и кода";
+        const title = escapeHtml(s.roadmapTitle || s.title);
+        const hint = escapeHtml(s.roadmapHint || s.subtitle || "");
         return `
           <a class="roadmap-step ${isDone ? "is-done" : ""} ${s.num === activeNum ? "is-key" : ""}" href="#${s.id}">
             <span class="roadmap-num">${isDone ? "✓" : s.num}</span>
@@ -837,15 +827,15 @@
       <div class="club-hero club-hero-compact">
         <div class="club-hero-top">
           <div>
-            <h1>Быстрый запуск за 3 шага</h1>
-            <p class="club-hero-sub">Нажмите на нужный шаг ниже — или идите по порядку. Все скриншоты подстраиваются под ваше устройство.</p>
+            <h1>Подключаем нейросети за 3 шага</h1>
+            <p class="club-hero-sub">От создания почты до первого фото или ответа нейросети. Выберите нужный этап ниже — скриншоты подстраиваются под ваше устройство.</p>
           </div>
           <div class="hero-top-actions">
             <button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Бесплатный VPN</button>
           </div>
         </div>
 
-        <div class="roadmap-grid" aria-label="Маршрут запуска за 3 шага">
+        <div class="roadmap-grid" aria-label="Подключение нейросетей за 3 шага">
           ${roadmapHtml}
         </div>
 
