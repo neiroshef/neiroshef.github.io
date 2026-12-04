@@ -24,7 +24,7 @@
     mediaLoading: false,
     mediaLoaded: false,
     tab: "start",
-    bonusSub: "flow", // flow | vpn | pdf
+    bonusSub: "vpn", // vpn | flow | pdf
     device: detectDefaultDevice(),
     readMode: loadReadMode(), // "list" | "wizard"
     stageStepIdx: { "stage-1": 0, "stage-2": 0, "stage-3": 0 },
@@ -133,9 +133,30 @@
       try {
         localStorage.setItem(STORAGE_THEME, next);
       } catch {}
+      syncPromptsTheme(next);
     };
     $("#gateThemeToggle").addEventListener("click", toggle);
     $("#portalThemeToggle").addEventListener("click", toggle);
+  }
+
+  function syncPromptsTheme(theme) {
+    if (!state.core) return;
+    const t = theme || document.documentElement.getAttribute("data-theme") || "dark";
+    const fullLink = $("#promptsFullLink");
+    if (fullLink) {
+      fullLink.href = `${state.core.links.promptsBaseUrl}?theme=${t}&v=4`;
+    }
+    if (state.promptsIframeLoaded) {
+      const iframe = $("#promptsIframe");
+      const loader = $("#promptsLoader");
+      if (iframe) {
+        const nextSrc = `${state.core.links.promptsBaseUrl}?theme=${t}&v=4`;
+        if (iframe.src !== nextSrc) {
+          if (loader) loader.hidden = false;
+          iframe.src = nextSrc;
+        }
+      }
+    }
   }
 
   // ==================== KEY NORMALIZATION ====================
@@ -430,7 +451,7 @@
     if (cfg.blockedRu.some((d) => dom === d || dom.endsWith("." + d))) {
       return {
         kind: "err",
-        msg: `Российский адрес (@${dom}) для регистрации на платформе не подходит — используйте именно @${cfg.targetDomain}.`,
+        msg: `Почта @${dom} не подходит! Для получения доступа на платформе с ИИ нужна строго почта @${cfg.targetDomain} — иначе возможны ошибки при работе и значительно меньшие лимиты.`,
       };
     }
     if (dom === cfg.targetDomain) {
@@ -440,8 +461,8 @@
       };
     }
     return {
-      kind: "warn",
-      msg: `Обратите внимание: указан домен @${dom}. Для самой стабильной работы рекомендуем @${cfg.targetDomain}.`,
+      kind: "err",
+      msg: `Почта @${dom} не подходит! Для получения доступа на платформе с ИИ нужна строго только @${cfg.targetDomain} — с любой другой почтой возможны ошибки и значительно меньшие лимиты.`,
     };
   }
 
@@ -461,7 +482,7 @@
       <div class="email-helper-card">
         <div class="email-helper-title">🛡️ Проверьте и сохраните вашу новую почту от опечаток</div>
         <div style="font-size:13px;color:var(--text-secondary)">
-          Адрес хранится только у вас в браузере (никуда не отправляется). Мы сразу проверим, нет ли частых опечаток, и дадим кнопку копирования на Этапе 2.
+          Подходит строго только @${escapeHtml(cfg.targetDomain)}. Адрес хранится только у вас в браузере (никуда не отправляется) — проверим формат и дадим кнопку копирования на Этапе 2.
         </div>
         <div class="email-helper-row">
           <input type="text" id="emailCheckInput" value="${escapeHtml(state.savedEmail)}" placeholder="${escapeHtml(cfg.placeholder)}" autocomplete="off" spellcheck="false" />
@@ -477,7 +498,7 @@
     if (!state.savedEmail.trim() || !check || check.kind !== "ok") return "";
     return `
       <div class="saved-email-bar">
-        <span>Ваша проверенная почта для регистрации: <code>${escapeHtml(state.savedEmail.trim())}</code></span>
+        <span>Ваша проверенная почта для входа на платформу: <code>${escapeHtml(state.savedEmail.trim())}</code></span>
         <button type="button" class="btn btn-primary btn-sm" data-copy-text="${escapeHtml(state.savedEmail.trim())}">Скопировать email</button>
       </div>
     `;
@@ -671,8 +692,6 @@
     const extraTop =
       st.id === "stage-2"
         ? `${renderSavedEmailQuickBar()}${renderStage2VpnStrip()}`
-        : st.id === "stage-3"
-        ? renderPlatformSimulatorHTML()
         : "";
     const extraBottom = st.id === "stage-1" ? renderEmailHelperHTML() : st.id === "stage-3" ? renderStage3NextBox() : "";
 
@@ -784,6 +803,8 @@
       )
       .join("");
 
+    const nextActiveStage = stages.find((s) => !state.doneStages.has(s.id));
+    const activeNum = nextActiveStage ? nextActiveStage.num : 0;
     const roadmapHtml = stages
       .map((s) => {
         const isDone = state.doneStages.has(s.id);
@@ -791,16 +812,16 @@
           s.num === 1
             ? escapeHtml(s.title)
             : s.num === 2
-            ? "Вход на ИИ-платформу"
+            ? "Доступ на платформе с ИИ"
             : "Делаем первый запрос";
         const hint =
           s.num === 1
-            ? "Если уже есть — пропустите и жмите Шаг 2"
+            ? "Строго только эта почта (если есть — жмите Шаг 2)"
             : s.num === 2
-            ? "Прямая ссылка и подтверждение входа"
+            ? "Вход и подтверждение через письмо на почту"
             : "Как выбрать модель для фото, текста и кода";
         return `
-          <a class="roadmap-step ${isDone ? "is-done" : ""} ${s.num === 2 ? "is-key" : ""}" href="#${s.id}">
+          <a class="roadmap-step ${isDone ? "is-done" : ""} ${s.num === activeNum ? "is-key" : ""}" href="#${s.id}">
             <span class="roadmap-num">${isDone ? "✓" : s.num}</span>
             <span class="roadmap-body">
               <strong>${title}</strong>
@@ -821,7 +842,6 @@
           </div>
           <div class="hero-top-actions">
             <button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Бесплатный VPN</button>
-            <button type="button" class="btn btn-outline btn-sm" data-asst-open="1">💬 Помощник</button>
           </div>
         </div>
 
@@ -1031,6 +1051,8 @@
 
   function renderPromptsTab() {
     const core = state.core;
+    const curTheme = document.documentElement.getAttribute("data-theme") || "dark";
+    const fullUrl = `${core.links.promptsBaseUrl}?theme=${curTheme}&v=4`;
     $("#promptsMount").innerHTML = `
       <div class="prompts-bar">
         <div>
@@ -1038,14 +1060,27 @@
           <p>Живой конструктор скобок, примеры До/После, подбор моделей и копирование в 1 клик.</p>
         </div>
         <div class="prompts-bar-actions">
-          <a class="btn btn-primary btn-sm" href="${escapeHtml(core.links.promptsBaseUrl)}" target="_blank" rel="noopener noreferrer">Открыть на весь экран &nearr;</a>
+          <a id="promptsFullLink" class="btn btn-primary btn-sm" href="${escapeHtml(fullUrl)}" target="_blank" rel="noopener noreferrer">Открыть на весь экран &nearr;</a>
           <a class="btn btn-outline btn-sm" href="${escapeHtml(core.links.pdfUrl)}" target="_blank" rel="noopener noreferrer">Скачать PDF v2.0 (8.5 МБ)</a>
         </div>
       </div>
       <div class="prompts-frame-wrap">
+        <div class="prompts-loader" id="promptsLoader">
+          <span class="prompts-spinner" aria-hidden="true"></span>
+          <span>Загрузка базы 1000 промптов…</span>
+        </div>
         <iframe id="promptsIframe" class="prompts-iframe" title="База 1000 промптов НейроШеф" allow="clipboard-write; clipboard-read" loading="lazy"></iframe>
       </div>
     `;
+    const iframe = $("#promptsIframe");
+    const loader = $("#promptsLoader");
+    if (iframe && loader) {
+      iframe.addEventListener("load", () => {
+        if (iframe.src && iframe.src !== "about:blank") {
+          loader.hidden = true;
+        }
+      });
+    }
   }
 
   function renderBonusesTab() {
@@ -1106,8 +1141,8 @@
       </div>
 
       <div class="sub-tabs" role="tablist">
-        <button type="button" class="sub-tab-btn ${sub === "flow" ? "active" : ""}" data-bonus-sub="flow">🎬 Бесплатные видео (Veo 3.1)</button>
         <button type="button" class="sub-tab-btn ${sub === "vpn" ? "active" : ""}" data-bonus-sub="vpn">🛡️ Бесплатный VPN для РФ</button>
+        <button type="button" class="sub-tab-btn ${sub === "flow" ? "active" : ""}" data-bonus-sub="flow">🎬 Бесплатные видео (Veo 3.1)</button>
         <button type="button" class="sub-tab-btn ${sub === "pdf" ? "active" : ""}" data-bonus-sub="pdf">📘 PDF 1000 промптов v2.0</button>
       </div>
 
@@ -1518,21 +1553,25 @@
     }
   }
 
+  function syncAssistantFabVisibility() {
+    const fab = $("#assistantFab");
+    if (!fab) return;
+    const hide = state.assistantOpen || state.tab === "help";
+    fab.classList.toggle("is-hidden", hide);
+    fab.setAttribute("aria-expanded", String(state.assistantOpen));
+  }
+
   function setAssistantOpen(open) {
     const drawer = $("#assistantDrawer");
-    const fab = $("#assistantFab");
     if (!drawer || !state.assistantIdx) return;
     state.assistantOpen = Boolean(open);
     drawer.hidden = !state.assistantOpen;
-    if (fab) {
-      fab.classList.toggle("is-hidden", state.assistantOpen);
-      fab.setAttribute("aria-expanded", String(state.assistantOpen));
-    }
+    syncAssistantFabVisibility();
     if (state.assistantOpen) {
       setTimeout(() => {
         const inp = $("#assistantInput");
         if (inp && window.innerWidth > 640) inp.focus();
-        scrollAssistantBottom();
+        scrollAssistantToLatestBot(true);
       }, 60);
     }
   }
@@ -1542,17 +1581,24 @@
     if (box) box.scrollTop = box.scrollHeight;
   }
 
-  function scrollAssistantToLatestBot() {
+  function scrollAssistantToLatestBot(instant = false) {
     const box = $("#assistantMessages");
     if (!box) return;
     const msgs = box.querySelectorAll(".asst-msg.bot");
     const lastBot = msgs[msgs.length - 1];
-    if (!lastBot) return;
-    // Scroll cleanly to the TOP of the new bot answer so the heading & step 1 are always visible!
+    if (!lastBot) {
+      box.scrollTop = 0;
+      return;
+    }
+    // Scroll cleanly to the TOP of the latest bot answer so the heading & step 1 are never clipped!
     const boxRect = box.getBoundingClientRect();
     const msgRect = lastBot.getBoundingClientRect();
     const targetTop = Math.max(0, box.scrollTop + (msgRect.top - boxRect.top) - 12);
-    box.scrollTo({ top: targetTop, behavior: "smooth" });
+    if (instant) {
+      box.scrollTop = targetTop;
+    } else {
+      box.scrollTo({ top: targetTop, behavior: "smooth" });
+    }
   }
 
   function resetAssistantChat() {
@@ -1574,7 +1620,7 @@
     `;
     const bar = $("#assistantSuggestBar");
     if (bar) bar.hidden = true;
-    scrollAssistantBottom();
+    box.scrollTop = 0;
   }
 
   function renderActionBtnHtml(act) {
@@ -1786,12 +1832,16 @@
     state.tab = tabName;
     $$(".portal-tab").forEach((s) => s.classList.toggle("active", s.id === `tab-${tabName}`));
     $$(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabName));
+    syncAssistantFabVisibility();
 
-    if (tabName === "prompts" && !state.promptsIframeLoaded && state.core) {
+    if (tabName === "prompts" && state.core) {
       const iframe = $("#promptsIframe");
-      if (iframe) {
-        const curTheme = document.documentElement.getAttribute("data-theme") || "dark";
-        iframe.src = `${state.core.links.promptsBaseUrl}?theme=${curTheme}&v=4`;
+      const loader = $("#promptsLoader");
+      const curTheme = document.documentElement.getAttribute("data-theme") || "dark";
+      const nextSrc = `${state.core.links.promptsBaseUrl}?theme=${curTheme}&v=4`;
+      if (iframe && (!state.promptsIframeLoaded || iframe.src !== nextSrc)) {
+        if (loader) loader.hidden = false;
+        iframe.src = nextSrc;
         state.promptsIframeLoaded = true;
       }
     }

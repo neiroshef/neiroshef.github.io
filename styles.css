@@ -1823,11 +1823,46 @@ a:hover {
 }
 
 .prompts-frame-wrap {
+  position: relative;
   border-radius: var(--radius-xl);
   border: 1px solid var(--border);
   overflow: hidden;
   background: var(--surface);
   box-shadow: var(--shadow-sm);
+}
+
+.prompts-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.prompts-loader[hidden] {
+  display: none;
+}
+
+.prompts-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid var(--border-strong);
+  border-top-color: var(--primary);
+  animation: promptsSpin 0.8s linear infinite;
+}
+
+@keyframes promptsSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .prompts-iframe {
