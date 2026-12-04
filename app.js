@@ -787,17 +787,23 @@
     const roadmapHtml = stages
       .map((s) => {
         const isDone = state.doneStages.has(s.id);
+        const title =
+          s.num === 1
+            ? escapeHtml(s.title)
+            : s.num === 2
+            ? "Вход на ИИ-платформу"
+            : "Делаем первый запрос";
         const hint =
           s.num === 1
             ? "Если уже есть — пропустите и жмите Шаг 2"
             : s.num === 2
-            ? "Прямая ссылка на платформу с ИИ и вход"
-            : "Выбор моделей, фото, текст и тренажёр";
+            ? "Прямая ссылка и подтверждение входа"
+            : "Как выбрать модель для фото, текста и кода";
         return `
           <a class="roadmap-step ${isDone ? "is-done" : ""} ${s.num === 2 ? "is-key" : ""}" href="#${s.id}">
             <span class="roadmap-num">${isDone ? "✓" : s.num}</span>
             <span class="roadmap-body">
-              <strong>${escapeHtml(s.title)}</strong>
+              <strong>${title}</strong>
               <small>${hint}</small>
             </span>
             <span class="roadmap-arrow" aria-hidden="true">&rarr;</span>
