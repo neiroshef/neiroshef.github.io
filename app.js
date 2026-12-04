@@ -1776,7 +1776,7 @@
       const iframe = $("#promptsIframe");
       if (iframe) {
         const curTheme = document.documentElement.getAttribute("data-theme") || "dark";
-        iframe.src = `${state.core.links.promptsBaseUrl}?theme=${curTheme}`;
+        iframe.src = `${state.core.links.promptsBaseUrl}?theme=${curTheme}&v=4`;
         state.promptsIframeLoaded = true;
       }
     }
