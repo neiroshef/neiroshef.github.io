@@ -35,8 +35,6 @@
     doneStages: new Set(loadJson(STORAGE_DONE, [])),
     promptsIframeLoaded: false,
     assistantOpen: false,
-    assistantView: "chat", // "chat" | "catalog"
-    assistantCat: "all",
     assistantIdx: null,
     assistantInited: false,
   };
@@ -243,7 +241,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=5", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=6", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -976,11 +974,11 @@
       <div class="help-chat-banner">
         <div class="help-chat-banner-top">
           <div>
-            <span class="help-chat-badge">🤖 Умный чат-помощник · ${asst.items.length} ответов</span>
+            <span class="help-chat-badge">🤖 Умный чат-помощник</span>
             <h2>Спросите помощника своими словами — ответ за 1 секунду</h2>
             <p>Понимает опечатки, названия моделей на русском и подстраивает советы под ваше устройство.</p>
           </div>
-          <button type="button" class="btn btn-primary" data-asst-open="chat">💬 Открыть чат-помощник &rarr;</button>
+          <button type="button" class="btn btn-primary" data-asst-open="1">💬 Открыть чат-помощник &rarr;</button>
         </div>
         <div class="help-chat-quick-row">${quickChipsHtml}</div>
       </div>
@@ -1103,17 +1101,30 @@
     hydrateVaultImages($("#bonusesMount"));
   }
 
-  // ==================== SMART RUSSIAN NLU CHAT ASSISTANT (100% OFFLINE) ====================
+  // ==================== SMART RUSSIAN NLU CHAT ASSISTANT (PRO OFFLINE ENGINE) ====================
   const RU_STOPWORDS = new Set([
     "и", "в", "во", "на", "с", "со", "по", "к", "ко", "от", "до", "за", "из", "у", "о", "об",
     "а", "но", "или", "ли", "же", "бы", "то", "это", "что", "как", "где", "когда", "чем",
     "при", "для", "про", "под", "над", "через", "после", "если", "так", "еще", "тут",
     "там", "мне", "меня", "мой", "моя", "мое", "мои", "ваш", "ваша", "вы", "я", "мы", "он",
-    "она", "они", "его", "ее", "их", "все", "всех", "вот",
-    "просто", "подскажите", "помогите", "здравствуйте", "привет", "добрый", "день", "вечер",
-    "пожалуйста", "скажи", "скажите", "вопрос", "такой", "такая", "такие", "очень", "нужно",
-    "надо", "хочу", "могу", "можно", "будет", "есть", "был", "была", "было", "стало"
+    "она", "они", "его", "ее", "их", "все", "всех", "вот", "да", "ну", "блин", "короче",
+    "просто", "подскажите", "помогите", "помоги", "здравствуйте", "привет", "добрый", "день",
+    "вечер", "пожалуйста", "скажи", "скажите", "вопрос", "такой", "такая", "такие", "очень",
+    "нужно", "надо", "хочу", "могу", "можно", "будет", "есть", "был", "была", "было", "стало",
+    "делать", "сделать", "почему", "зачем", "какой", "какая", "какие", "куда", "откуда", "хэлп", "help"
   ]);
+
+  const VAGUE_ONLY_WORDS = new Set([
+    "не", "работает", "получается", "понятно", "ничего", "ошибка", "глючит", "сломалось",
+    "проблема", "туплю", "застрял", "застряла", "выручай", "спасите", "алло", "ау", "эй",
+    "непонятно", "хрень", "фигня", "беда", "караул", "неработает", "неполучается"
+  ]);
+
+  const EN_TO_RU_MAP = {
+    q: "й", w: "ц", e: "у", r: "к", t: "е", y: "н", u: "г", i: "ш", o: "щ", p: "з", "[": "х", "]": "ъ",
+    a: "ф", s: "ы", d: "в", f: "а", g: "п", h: "р", j: "о", k: "л", l: "д", ";": "ж", "'": "э",
+    z: "я", x: "ч", c: "с", v: "м", b: "и", n: "т", m: "ь", ",": "б", ".": "ю"
+  };
 
   const RU_SUFFIX_RE =
     /(иями|ями|ами|ение|ание|ться|тся|ость|ого|его|ому|ему|ыми|ими|ать|ять|ить|еть|ешь|ишь|ете|ите|уют|ают|яют|ием|ией|ой|ей|ий|ый|ое|ее|ая|яя|ые|ие|ов|ев|ом|ем|ам|ям|ах|ях|ую|юю|ть|ла|ло|ли|ут|ют|ат|ят|ся|сь|а|я|о|е|и|ы|у|ю|ь)$/;
@@ -1126,6 +1137,19 @@
       .replace(/(^|\s)[.\-:]+|[.\-:]+($|\s)/g, " ")
       .replace(/\s+/g, " ")
       .trim();
+  }
+
+  function asstSqueeze(tok) {
+    return tok.replace(/(.)\1+/g, "$1");
+  }
+
+  function asstConvertLayout(raw) {
+    let out = "";
+    const low = String(raw || "").toLowerCase();
+    for (let i = 0; i < low.length; i++) {
+      out += EN_TO_RU_MAP[low[i]] || low[i];
+    }
+    return out;
   }
 
   function asstStem(tok) {
@@ -1169,29 +1193,61 @@
     return prev[lb];
   }
 
-  function asstTokenize(text, synMap) {
-    const norm = asstNormalize(text);
+  function asstMakeTrigrams(str) {
+    const compact = String(str || "").replace(/\s+/g, "");
+    const set = new Set();
+    if (compact.length < 3) return set;
+    for (let i = 0; i <= compact.length - 3; i++) {
+      set.add(compact.slice(i, i + 3));
+    }
+    return set;
+  }
+
+  function asstTokenize(text, synMap, knownLatin = null) {
+    // Check if query looks like Russian accidentally typed on English QWERTY layout
+    let workingText = String(text || "");
+    if (knownLatin && /[a-z]/i.test(workingText) && !/[а-яё]/i.test(workingText)) {
+      const rawWords = workingText.toLowerCase().split(/\s+/).filter(Boolean);
+      const knownHits = rawWords.filter((w) => {
+        const clean = w.replace(/[^a-z0-9\-]/g, "");
+        return clean && (knownLatin.has(clean) || synMap[clean]);
+      }).length;
+      if (knownHits === 0 && rawWords.length > 0) {
+        const converted = asstConvertLayout(workingText);
+        if (/[а-я]/.test(converted)) {
+          workingText = `${workingText} ${converted}`;
+        }
+      }
+    }
+
+    const norm = asstNormalize(workingText);
     if (!norm) return { norm: "", raw: [], stems: [], bigrams: [] };
     const parts = norm.split(/\s+/).filter(Boolean);
     const raw = [];
     const stems = [];
     const seenS = new Set();
 
+    const addOne = (s) => {
+      if (s && s.length >= 2 && !seenS.has(s)) {
+        seenS.add(s);
+        stems.push(s);
+      }
+    };
+
     const pushStem = (w) => {
       if (!w || w.length < 2) return;
       if (RU_STOPWORDS.has(w)) return;
+      const sq = asstSqueeze(w);
+      if (RU_STOPWORDS.has(sq)) return;
+
       const st = asstStem(w);
-      if (st && !seenS.has(st)) {
-        seenS.add(st);
-        stems.push(st);
-      }
-      const mapped = synMap[w] || synMap[st];
+      const stSq = asstStem(sq);
+      addOne(st);
+      if (stSq !== st && stSq.length >= 3) addOne(stSq);
+
+      const mapped = synMap[w] || synMap[sq] || synMap[st] || synMap[stSq];
       if (mapped) {
-        const ms = asstStem(mapped);
-        if (ms && !seenS.has(ms)) {
-          seenS.add(ms);
-          stems.push(ms);
-        }
+        addOne(asstStem(mapped));
       }
     };
 
@@ -1214,10 +1270,20 @@
     const bigrams = [];
     for (let i = 0; i < parts.length - 1; i++) {
       if (parts[i] === "не" || parts[i] === "нет" || parts[i] === "без") {
-        bigrams.push(`${parts[i]}_${asstStem(parts[i + 1])}`);
+        bigrams.push(`${parts[i]}_${asstStem(asstSqueeze(parts[i + 1]))}`);
       }
     }
     return { norm, raw, stems, bigrams };
+  }
+
+  function isVagueAssistantQuery(query, synMap, knownLatin) {
+    const qt = asstTokenize(query, synMap, knownLatin);
+    if (!qt.raw.length) return true;
+    const meaningful = qt.raw.filter((w) => {
+      const sq = asstSqueeze(w);
+      return !RU_STOPWORDS.has(w) && !RU_STOPWORDS.has(sq) && !VAGUE_ONLY_WORDS.has(w) && !VAGUE_ONLY_WORDS.has(sq);
+    });
+    return meaningful.length === 0;
   }
 
   function buildAssistantIndex(kb) {
@@ -1226,6 +1292,13 @@
     const catMap = new Map((kb.categories || []).map((c) => [c.id, c]));
     const itemMap = new Map(items.map((it) => [it.id, it]));
     const df = new Map();
+    const knownLatin = new Set();
+
+    for (const k of Object.keys(synMap)) {
+      if (/^[a-z0-9\-]+$/.test(k)) knownLatin.add(k);
+      const v = synMap[k];
+      if (/^[a-z0-9\-]+$/.test(v)) knownLatin.add(v);
+    }
 
     const docs = items.map((it) => {
       const qTok = asstTokenize(it.q, synMap);
@@ -1239,18 +1312,33 @@
         if (!nk) continue;
         if (nk.includes(" ")) kwPhrases.push(nk);
         const kt = asstTokenize(nk, synMap);
+        kt.raw.forEach((r) => {
+          if (/^[a-z0-9\-]{2,}$/.test(r)) knownLatin.add(r);
+        });
         kt.stems.forEach((s) => kwStems.add(s));
         kt.bigrams.forEach((b) => kwStems.add(b));
       }
 
       const bodyStems = new Set([...qTok.stems, ...qTok.bigrams]);
+      qTok.raw.forEach((r) => {
+        if (/^[a-z0-9\-]{2,}$/.test(r)) knownLatin.add(r);
+      });
       aliasToks.forEach((t) => {
+        t.raw.forEach((r) => {
+          if (/^[a-z0-9\-]{2,}$/.test(r)) knownLatin.add(r);
+        });
         t.stems.forEach((s) => bodyStems.add(s));
         t.bigrams.forEach((b) => bodyStems.add(b));
       });
 
       const allDocStems = new Set([...kwStems, ...bodyStems]);
       allDocStems.forEach((s) => df.set(s, (df.get(s) || 0) + 1));
+
+      // Precompute compact trigram set for joined-word / heavy-typo fallback
+      const triSet = new Set();
+      [qTok.norm, ...aliasNorms.slice(0, 6)].forEach((s) => {
+        asstMakeTrigrams(s).forEach((g) => triSet.add(g));
+      });
 
       return {
         item: it,
@@ -1261,6 +1349,7 @@
         kwList: [...kwStems],
         bodyStems,
         bodyList: [...bodyStems],
+        triSet,
       };
     });
 
@@ -1270,16 +1359,18 @@
       idf.set(term, Math.log((N + 1) / (cnt + 0.7)) + 0.6);
     });
 
-    return { kb, synMap, catMap, itemMap, docs, idf };
+    return { kb, synMap, knownLatin, catMap, itemMap, docs, idf };
   }
 
   function searchAssistant(query, limit = 5) {
     const idx = state.assistantIdx;
     if (!idx) return [];
-    const qt = asstTokenize(query, idx.synMap);
+    const qt = asstTokenize(query, idx.synMap, idx.knownLatin);
     if (!qt.norm) return [];
 
     const qTerms = [...qt.stems, ...qt.bigrams];
+    const hasJoinedLongWord = qt.raw.some((w) => w.length >= 11 && !idx.idf.has(asstStem(w)));
+    const qTris = qt.norm.length >= 6 ? asstMakeTrigrams(qt.norm) : null;
     const results = [];
 
     for (const doc of idx.docs) {
@@ -1305,60 +1396,84 @@
       // 2. Multi-word keyword phrase match
       for (const phr of doc.kwPhrases) {
         if (qt.norm.includes(phr)) {
-          score += 18;
+          score += 19;
         }
       }
 
       // 3. Weighted token + fuzzy matching
       let matchedCount = 0;
+      let kwHits = 0;
       for (const term of qTerms) {
         const w = idx.idf.get(term) || 2.2;
         if (doc.kwStems.has(term)) {
-          score += 6.5 * w;
+          score += 6.8 * w;
           matchedCount++;
+          kwHits++;
           continue;
         }
         if (doc.bodyStems.has(term)) {
-          score += 3.6 * w;
+          score += 3.8 * w;
           matchedCount++;
           continue;
         }
-        // Prefix or Levenshtein typo tolerance for tokens >= 4 chars
         if (term.length >= 4 && !term.includes("_")) {
           const maxD = term.length >= 8 ? 2 : 1;
           let bestLocal = 0;
+          let hitKw = false;
           for (const k of doc.kwList) {
             if (k.length < 4 || k.includes("_")) continue;
-            if (k.startsWith(term) || term.startsWith(k)) {
-              bestLocal = Math.max(bestLocal, 4.8 * (idx.idf.get(k) || 2.0));
-              break;
+            if (k.startsWith(term) || term.startsWith(k) || (term.length >= 9 && term.includes(k))) {
+              bestLocal = Math.max(bestLocal, 4.9 * (idx.idf.get(k) || 2.0));
+              hitKw = true;
+              if (!term.includes(k) || term.length < 9) break;
             }
-            if (asstEditDist(term, k, maxD) <= maxD) {
-              bestLocal = Math.max(bestLocal, 3.8 * (idx.idf.get(k) || 2.0));
+            if (term.length >= 5 && k.length >= 5 && asstEditDist(term, k, maxD) <= maxD) {
+              bestLocal = Math.max(bestLocal, 3.9 * (idx.idf.get(k) || 2.0));
+              hitKw = true;
             }
           }
           if (!bestLocal) {
             for (const b of doc.bodyList) {
               if (b.length < 4 || b.includes("_")) continue;
-              if (b.startsWith(term) || term.startsWith(b)) {
-                bestLocal = Math.max(bestLocal, 2.5 * (idx.idf.get(b) || 1.8));
-                break;
+              if (b.startsWith(term) || term.startsWith(b) || (term.length >= 9 && term.includes(b))) {
+                bestLocal = Math.max(bestLocal, 2.6 * (idx.idf.get(b) || 1.8));
+                if (!term.includes(b) || term.length < 9) break;
               }
-              if (asstEditDist(term, b, maxD) <= maxD) {
-                bestLocal = Math.max(bestLocal, 2.1 * (idx.idf.get(b) || 1.8));
+              if (term.length >= 5 && b.length >= 5 && asstEditDist(term, b, maxD) <= maxD) {
+                bestLocal = Math.max(bestLocal, 2.2 * (idx.idf.get(b) || 1.8));
               }
             }
           }
           if (bestLocal > 0) {
             score += bestLocal;
             matchedCount += 0.85;
+            if (hitKw) kwHits += 0.85;
           }
+        }
+      }
+
+      // 4. Character 3-gram similarity rescue for joined words (no spaces) or extreme typos
+      if (qTris && qTris.size >= 4 && (hasJoinedLongWord || matchedCount === 0)) {
+        let overlap = 0;
+        qTris.forEach((g) => {
+          if (doc.triSet.has(g)) overlap++;
+        });
+        const ratio = overlap / qTris.size;
+        if (ratio >= 0.42) {
+          score += ratio * 34;
+          if (matchedCount === 0) matchedCount = 0.6;
         }
       }
 
       if (score > 0 && qTerms.length > 0) {
         const coverage = Math.min(1, matchedCount / qTerms.length);
-        score *= 0.85 + 0.55 * coverage;
+        let mult = 0.72 + 0.68 * coverage;
+        if (qTerms.length >= 3 && matchedCount <= 1.05 && score < 50) {
+          mult *= 0.22;
+        } else if (qTerms.length >= 4 && kwHits === 0 && coverage < 0.52 && score < 50) {
+          mult *= 0.28;
+        }
+        score *= mult;
         results.push({ item: doc.item, score, coverage });
       }
     }
@@ -1376,8 +1491,6 @@
     }
     state.assistantIdx = buildAssistantIndex(asst);
     if (fab) fab.hidden = false;
-    const cntEl = $("#assistantFabCount");
-    if (cntEl) cntEl.textContent = String(asst.items.length);
     const titleEl = $("#assistantTitle");
     if (titleEl && asst.meta && asst.meta.botName) titleEl.textContent = asst.meta.botName;
     const subEl = $("#assistantSub");
@@ -1386,11 +1499,10 @@
     if (!state.assistantInited) {
       state.assistantInited = true;
       resetAssistantChat();
-      renderAssistantCatalog();
     }
   }
 
-  function setAssistantOpen(open, view = "chat") {
+  function setAssistantOpen(open) {
     const drawer = $("#assistantDrawer");
     const fab = $("#assistantFab");
     if (!drawer || !state.assistantIdx) return;
@@ -1401,29 +1513,12 @@
       fab.setAttribute("aria-expanded", String(state.assistantOpen));
     }
     if (state.assistantOpen) {
-      setAssistantView(view);
       setTimeout(() => {
-        if (state.assistantView === "chat") {
-          const inp = $("#assistantInput");
-          if (inp && window.innerWidth > 640) inp.focus();
-          scrollAssistantBottom();
-        } else {
-          const sInp = $("#assistantCatalogSearch");
-          if (sInp && window.innerWidth > 640) sInp.focus();
-        }
+        const inp = $("#assistantInput");
+        if (inp && window.innerWidth > 640) inp.focus();
+        scrollAssistantBottom();
       }, 60);
     }
-  }
-
-  function setAssistantView(view) {
-    state.assistantView = view === "catalog" ? "catalog" : "chat";
-    const chatV = $("#assistantChatView");
-    const catV = $("#assistantCatalogView");
-    const catBtn = $("#assistantCatalogBtn");
-    if (chatV) chatV.hidden = state.assistantView !== "chat";
-    if (catV) catV.hidden = state.assistantView !== "catalog";
-    if (catBtn) catBtn.classList.toggle("active", state.assistantView === "catalog");
-    if (state.assistantView === "catalog") renderAssistantCatalog();
   }
 
   function scrollAssistantBottom() {
@@ -1530,7 +1625,6 @@
     const idx = state.assistantIdx;
     if (!box || !idx) return;
 
-    if (state.assistantView !== "chat") setAssistantView("chat");
     const bar = $("#assistantSuggestBar");
     if (bar) bar.hidden = true;
 
@@ -1560,13 +1654,33 @@
         return;
       }
 
+      // Friendly guided triage for vague / panicked queries ("помогите", "не работает", "ошибка")
+      if (isVagueAssistantQuery(displayUserText, idx.synMap, idx.knownLatin)) {
+        const vChips = (idx.kb.meta.vagueChips || [])
+          .map((id) => idx.itemMap.get(id))
+          .filter(Boolean)
+          .map((it) => `<button type="button" class="asst-chip" data-asst-id="${escapeHtml(it.id)}">${escapeHtml(it.q)}</button>`)
+          .join("");
+        box.insertAdjacentHTML(
+          "beforeend",
+          `
+            <div class="asst-msg bot">
+              <div class="asst-bubble">${idx.kb.meta.vaguePromptHtml}</div>
+              <div class="asst-chips">${vChips}</div>
+            </div>
+          `
+        );
+        scrollAssistantBottom();
+        return;
+      }
+
       const hits = searchAssistant(displayUserText, 4);
       const top = hits[0];
       const second = hits[1];
 
-      if (!top || top.score < 7.5) {
+      if (!top || top.score < 8.0) {
         const closeChips = hits
-          .filter((h) => h.score >= 3.0)
+          .filter((h) => h.score >= 3.5)
           .slice(0, 3)
           .map((h) => `<button type="button" class="asst-chip" data-asst-id="${escapeHtml(h.item.id)}">${escapeHtml(h.item.q)}</button>`)
           .join("");
@@ -1574,19 +1688,14 @@
           "beforeend",
           `
             <div class="asst-msg bot">
-              <div class="asst-bubble">
-                ${idx.kb.meta.fallbackHtml}
-                <div class="asst-actions">
-                  <button type="button" class="asst-act-btn" data-asst-view="catalog">📚 Открыть все 100 вопросов</button>
-                </div>
-              </div>
+              <div class="asst-bubble">${idx.kb.meta.fallbackHtml}</div>
               ${closeChips ? `<div class="asst-chips"><div class="asst-chips-label">Возможно, подойдёт одна из этих тем:</div>${closeChips}</div>` : ""}
             </div>
           `
         );
       } else {
         const isAmbiguous = top.score < 22 || (second && second.score >= top.score * 0.72);
-        const alts = isAmbiguous ? hits.slice(1, 4).filter((h) => h.score >= 6.0).map((h) => h.item) : [];
+        const alts = isAmbiguous ? hits.slice(1, 4).filter((h) => h.score >= 6.5).map((h) => h.item) : [];
         box.insertAdjacentHTML("beforeend", buildBotAnswerHtml(top.item, alts));
       }
       scrollAssistantBottom();
@@ -1597,12 +1706,12 @@
     const bar = $("#assistantSuggestBar");
     if (!bar || !state.assistantIdx) return;
     const q = String(val || "").trim();
-    if (q.length < 2) {
+    if (q.length < 2 || isVagueAssistantQuery(q, state.assistantIdx.synMap, state.assistantIdx.knownLatin)) {
       bar.hidden = true;
       bar.innerHTML = "";
       return;
     }
-    const hits = searchAssistant(q, 3).filter((h) => h.score >= 5.5);
+    const hits = searchAssistant(q, 3).filter((h) => h.score >= 6.0);
     if (!hits.length) {
       bar.hidden = true;
       bar.innerHTML = "";
@@ -1615,49 +1724,6 @@
       )
       .join("");
     bar.hidden = false;
-  }
-
-  function renderAssistantCatalog() {
-    const idx = state.assistantIdx;
-    const pillsEl = $("#assistantCatPills");
-    const listEl = $("#assistantCatalogList");
-    const searchEl = $("#assistantCatalogSearch");
-    if (!idx || !pillsEl || !listEl) return;
-
-    const cats = idx.kb.categories || [];
-    pillsEl.innerHTML = [
-      `<button type="button" class="asst-cat-pill ${state.assistantCat === "all" ? "active" : ""}" data-asst-cat="all">Все (${idx.kb.items.length})</button>`,
-      ...cats.map((c) => {
-        const cnt = idx.kb.items.filter((x) => x.cat === c.id).length;
-        return `<button type="button" class="asst-cat-pill ${state.assistantCat === c.id ? "active" : ""}" data-asst-cat="${escapeHtml(c.id)}">${c.icon} ${escapeHtml(c.label)} (${cnt})</button>`;
-      }),
-    ].join("");
-
-    const q = searchEl ? searchEl.value.trim() : "";
-    let list;
-    if (q.length >= 2) {
-      list = searchAssistant(q, 25).map((h) => h.item);
-      if (state.assistantCat !== "all") {
-        list = list.filter((it) => it.cat === state.assistantCat);
-      }
-    } else {
-      list =
-        state.assistantCat === "all"
-          ? idx.kb.items
-          : idx.kb.items.filter((it) => it.cat === state.assistantCat);
-    }
-
-    if (!list.length) {
-      listEl.innerHTML = `<div class="asst-catalog-empty">По этому запросу ничего не найдено — попробуйте другое слово или задайте вопрос в чате.</div>`;
-      return;
-    }
-
-    listEl.innerHTML = list
-      .map((it) => {
-        const cat = idx.catMap.get(it.cat);
-        return `<button type="button" class="asst-catalog-item" data-asst-id="${escapeHtml(it.id)}"><span class="asst-catalog-item-ico">${cat ? cat.icon : "•"}</span><span>${escapeHtml(it.q)}</span></button>`;
-      })
-      .join("");
   }
 
   // ==================== NAVIGATION & LIGHTBOX ====================
@@ -1788,21 +1854,14 @@
 
     // Chat Assistant direct controls
     const asstFab = $("#assistantFab");
-    if (asstFab) asstFab.addEventListener("click", () => setAssistantOpen(true, "chat"));
+    if (asstFab) asstFab.addEventListener("click", () => setAssistantOpen(true));
     const asstClose = $("#assistantCloseBtn");
     if (asstClose) asstClose.addEventListener("click", () => setAssistantOpen(false));
     const asstReset = $("#assistantResetBtn");
     if (asstReset) {
       asstReset.addEventListener("click", () => {
-        setAssistantView("chat");
         resetAssistantChat();
         showToast("Диалог обновлён");
-      });
-    }
-    const asstCatBtn = $("#assistantCatalogBtn");
-    if (asstCatBtn) {
-      asstCatBtn.addEventListener("click", () => {
-        setAssistantView(state.assistantView === "catalog" ? "chat" : "catalog");
       });
     }
     const asstForm = $("#assistantForm");
@@ -1816,10 +1875,6 @@
         appendUserAndRespond({ text: val });
       });
       asstInput.addEventListener("input", () => updateAssistantSuggestions(asstInput.value));
-    }
-    const asstCatSearch = $("#assistantCatalogSearch");
-    if (asstCatSearch) {
-      asstCatSearch.addEventListener("input", () => renderAssistantCatalog());
     }
 
     // Delegated interactive actions inside decrypted portal
@@ -1960,13 +2015,13 @@
 
       const asstOpenBtn = e.target.closest("[data-asst-open]");
       if (asstOpenBtn) {
-        setAssistantOpen(true, asstOpenBtn.dataset.asstOpen || "chat");
+        setAssistantOpen(true);
         return;
       }
 
       const asstOpenAskBtn = e.target.closest("[data-asst-open-ask]");
       if (asstOpenAskBtn) {
-        setAssistantOpen(true, "chat");
+        setAssistantOpen(true);
         appendUserAndRespond({ text: asstOpenAskBtn.dataset.asstOpenAsk });
         return;
       }
@@ -1983,19 +2038,6 @@
         const inp = $("#assistantInput");
         if (inp && asstIdBtn.dataset.asstPickId) inp.value = "";
         appendUserAndRespond({ exactId: id });
-        return;
-      }
-
-      const asstViewBtn = e.target.closest("[data-asst-view]");
-      if (asstViewBtn) {
-        setAssistantView(asstViewBtn.dataset.asstView);
-        return;
-      }
-
-      const asstCatPill = e.target.closest("[data-asst-cat]");
-      if (asstCatPill) {
-        state.assistantCat = asstCatPill.dataset.asstCat;
-        renderAssistantCatalog();
         return;
       }
 

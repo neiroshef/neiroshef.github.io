@@ -7,7 +7,7 @@
   <title>Закрытый кабинет · Дмитрий НейроШеф</title>
   <link rel="icon" type="image/png" href="favicon.png?v=3" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3" />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
   <!-- ==================== LOCK GATE SCREEN ==================== -->
@@ -155,7 +155,6 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
       </span>
       <span class="asst-fab-label">Помощник</span>
-      <span class="asst-fab-count" id="assistantFabCount">100</span>
     </button>
 
     <!-- Chat Assistant Drawer -->
@@ -167,15 +166,11 @@
             <span class="asst-online-dot" aria-hidden="true"></span>
           </div>
           <div class="asst-head-info">
-            <div class="asst-head-title" id="assistantTitle">Помощник</div>
+            <div class="asst-head-title" id="assistantTitle">Помощник НейроШефа</div>
             <div class="asst-head-sub" id="assistantSub">Онлайн · отвечает мгновенно</div>
           </div>
         </div>
         <div class="asst-head-actions">
-          <button type="button" class="asst-head-btn" id="assistantCatalogBtn" title="Все 100 вопросов по темам">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-            <span>Темы</span>
-          </button>
           <button type="button" class="asst-head-icon" id="assistantResetBtn" title="Начать диалог заново" aria-label="Сбросить чат">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
           </button>
@@ -207,21 +202,6 @@
           </button>
         </form>
       </div>
-
-      <!-- Browse All 100 Topics View -->
-      <div class="asst-catalog-view" id="assistantCatalogView" hidden>
-        <div class="asst-catalog-top">
-          <input
-            type="search"
-            class="asst-catalog-search"
-            id="assistantCatalogSearch"
-            placeholder="Поиск среди 100 вопросов..."
-            aria-label="Поиск по базе вопросов"
-          />
-          <div class="asst-cat-pills" id="assistantCatPills"></div>
-        </div>
-        <div class="asst-catalog-list" id="assistantCatalogList"></div>
-      </div>
     </aside>
   </div>
 
@@ -235,6 +215,6 @@
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
