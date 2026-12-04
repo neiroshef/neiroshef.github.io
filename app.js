@@ -34,6 +34,11 @@
     simModel: "",
     doneStages: new Set(loadJson(STORAGE_DONE, [])),
     promptsIframeLoaded: false,
+    assistantOpen: false,
+    assistantView: "chat", // "chat" | "catalog"
+    assistantCat: "all",
+    assistantIdx: null,
+    assistantInited: false,
   };
 
   function detectDefaultDevice() {
@@ -238,7 +243,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=4", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=5", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -594,6 +599,7 @@
     renderHelpTab();
     renderPromptsTab();
     renderBonusesTab();
+    initAssistant();
 
     const params = new URLSearchParams(window.location.search);
     const urlTab = params.get("tab");
@@ -621,7 +627,7 @@
   }
 
   function getDeviceVpnAnchor() {
-    return state.device === "iphone" ? "vpn-iphone" : "vpn-lantern";
+    return state.device === "iphone" ? "vpn-iphone" : "vpn-main";
   }
 
   function renderStage2VpnStrip() {
@@ -954,11 +960,40 @@
       )
       .join("");
 
+    const asst = core.assistant;
+    const quickChipsHtml = asst && asst.meta && Array.isArray(asst.meta.quickChips)
+      ? asst.meta.quickChips
+          .slice(0, 4)
+          .map(
+            (q) =>
+              `<button type="button" class="help-chat-quick-chip" data-asst-open-ask="${escapeHtml(q)}">💬 ${escapeHtml(q)}</button>`
+          )
+          .join("")
+      : "";
+
+    const chatBannerHtml = asst
+      ? `
+      <div class="help-chat-banner">
+        <div class="help-chat-banner-top">
+          <div>
+            <span class="help-chat-badge">🤖 Умный чат-помощник · ${asst.items.length} ответов</span>
+            <h2>Спросите помощника своими словами — ответ за 1 секунду</h2>
+            <p>Понимает опечатки, названия моделей на русском и подстраивает советы под ваше устройство.</p>
+          </div>
+          <button type="button" class="btn btn-primary" data-asst-open="chat">💬 Открыть чат-помощник &rarr;</button>
+        </div>
+        <div class="help-chat-quick-row">${quickChipsHtml}</div>
+      </div>
+    `
+      : "";
+
     $("#helpMount").innerHTML = `
       <div class="club-hero">
         <h1>Помощник по частым ошибкам</h1>
-        <p class="club-hero-sub">Нажмите на ситуацию, с которой столкнулись — здесь собраны проверенные решения по 99% вопросов покупателей.</p>
+        <p class="club-hero-sub">Напишите вопрос в умный чат или выберите готовую карточку ниже — здесь собраны проверенные решения по 99% вопросов покупателей.</p>
       </div>
+
+      ${chatBannerHtml}
 
       <div class="acc-list">
         ${cardsHtml}
@@ -1068,6 +1103,563 @@
     hydrateVaultImages($("#bonusesMount"));
   }
 
+  // ==================== SMART RUSSIAN NLU CHAT ASSISTANT (100% OFFLINE) ====================
+  const RU_STOPWORDS = new Set([
+    "и", "в", "во", "на", "с", "со", "по", "к", "ко", "от", "до", "за", "из", "у", "о", "об",
+    "а", "но", "или", "ли", "же", "бы", "то", "это", "что", "как", "где", "когда", "чем",
+    "при", "для", "про", "под", "над", "через", "после", "если", "так", "еще", "тут",
+    "там", "мне", "меня", "мой", "моя", "мое", "мои", "ваш", "ваша", "вы", "я", "мы", "он",
+    "она", "они", "его", "ее", "их", "все", "всех", "вот",
+    "просто", "подскажите", "помогите", "здравствуйте", "привет", "добрый", "день", "вечер",
+    "пожалуйста", "скажи", "скажите", "вопрос", "такой", "такая", "такие", "очень", "нужно",
+    "надо", "хочу", "могу", "можно", "будет", "есть", "был", "была", "было", "стало"
+  ]);
+
+  const RU_SUFFIX_RE =
+    /(иями|ями|ами|ение|ание|ться|тся|ость|ого|его|ому|ему|ыми|ими|ать|ять|ить|еть|ешь|ишь|ете|ите|уют|ают|яют|ием|ией|ой|ей|ий|ый|ое|ее|ая|яя|ые|ие|ов|ев|ом|ем|ам|ям|ах|ях|ую|юю|ть|ла|ло|ли|ут|ют|ат|ят|ся|сь|а|я|о|е|и|ы|у|ю|ь)$/;
+
+  function asstNormalize(str) {
+    return String(str || "")
+      .toLowerCase()
+      .replace(/ё/g, "е")
+      .replace(/[^\p{L}\p{N}+:.\-\s]/gu, " ")
+      .replace(/(^|\s)[.\-:]+|[.\-:]+($|\s)/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function asstStem(tok) {
+    if (!tok || tok.length < 4) return tok;
+    if (/^[а-я]+$/.test(tok)) {
+      const m = tok.match(RU_SUFFIX_RE);
+      if (m && tok.length - m[0].length >= 3) {
+        return tok.slice(0, tok.length - m[0].length);
+      }
+      return tok;
+    }
+    if (/^[a-z]+$/.test(tok) && tok.length >= 5 && tok.endsWith("s") && !tok.endsWith("ss")) {
+      return tok.slice(0, -1);
+    }
+    return tok;
+  }
+
+  function asstEditDist(a, b, maxD = 2) {
+    if (a === b) return 0;
+    const la = a.length;
+    const lb = b.length;
+    if (Math.abs(la - lb) > maxD) return maxD + 1;
+    let prev = new Array(lb + 1);
+    let curr = new Array(lb + 1);
+    for (let j = 0; j <= lb; j++) prev[j] = j;
+    for (let i = 1; i <= la; i++) {
+      curr[0] = i;
+      let rowMin = i;
+      const ca = a.charCodeAt(i - 1);
+      for (let j = 1; j <= lb; j++) {
+        const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
+        const v = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+        curr[j] = v;
+        if (v < rowMin) rowMin = v;
+      }
+      if (rowMin > maxD) return maxD + 1;
+      const tmp = prev;
+      prev = curr;
+      curr = tmp;
+    }
+    return prev[lb];
+  }
+
+  function asstTokenize(text, synMap) {
+    const norm = asstNormalize(text);
+    if (!norm) return { norm: "", raw: [], stems: [], bigrams: [] };
+    const parts = norm.split(/\s+/).filter(Boolean);
+    const raw = [];
+    const stems = [];
+    const seenS = new Set();
+
+    const pushStem = (w) => {
+      if (!w || w.length < 2) return;
+      if (RU_STOPWORDS.has(w)) return;
+      const st = asstStem(w);
+      if (st && !seenS.has(st)) {
+        seenS.add(st);
+        stems.push(st);
+      }
+      const mapped = synMap[w] || synMap[st];
+      if (mapped) {
+        const ms = asstStem(mapped);
+        if (ms && !seenS.has(ms)) {
+          seenS.add(ms);
+          stems.push(ms);
+        }
+      }
+    };
+
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      if (p.includes("-") && p.length > 2) {
+        const sub = p.split("-").filter(Boolean);
+        raw.push(p);
+        pushStem(p);
+        sub.forEach((s) => {
+          raw.push(s);
+          pushStem(s);
+        });
+      } else {
+        raw.push(p);
+        pushStem(p);
+      }
+    }
+
+    const bigrams = [];
+    for (let i = 0; i < parts.length - 1; i++) {
+      if (parts[i] === "не" || parts[i] === "нет" || parts[i] === "без") {
+        bigrams.push(`${parts[i]}_${asstStem(parts[i + 1])}`);
+      }
+    }
+    return { norm, raw, stems, bigrams };
+  }
+
+  function buildAssistantIndex(kb) {
+    const synMap = kb.synonyms || {};
+    const items = kb.items || [];
+    const catMap = new Map((kb.categories || []).map((c) => [c.id, c]));
+    const itemMap = new Map(items.map((it) => [it.id, it]));
+    const df = new Map();
+
+    const docs = items.map((it) => {
+      const qTok = asstTokenize(it.q, synMap);
+      const aliasNorms = (it.aliases || []).map((a) => asstNormalize(a));
+      const aliasToks = (it.aliases || []).map((a) => asstTokenize(a, synMap));
+      const kwPhrases = [];
+      const kwStems = new Set();
+
+      for (const kw of it.keywords || []) {
+        const nk = asstNormalize(kw);
+        if (!nk) continue;
+        if (nk.includes(" ")) kwPhrases.push(nk);
+        const kt = asstTokenize(nk, synMap);
+        kt.stems.forEach((s) => kwStems.add(s));
+        kt.bigrams.forEach((b) => kwStems.add(b));
+      }
+
+      const bodyStems = new Set([...qTok.stems, ...qTok.bigrams]);
+      aliasToks.forEach((t) => {
+        t.stems.forEach((s) => bodyStems.add(s));
+        t.bigrams.forEach((b) => bodyStems.add(b));
+      });
+
+      const allDocStems = new Set([...kwStems, ...bodyStems]);
+      allDocStems.forEach((s) => df.set(s, (df.get(s) || 0) + 1));
+
+      return {
+        item: it,
+        qNorm: qTok.norm,
+        aliasNorms,
+        kwPhrases,
+        kwStems,
+        kwList: [...kwStems],
+        bodyStems,
+        bodyList: [...bodyStems],
+      };
+    });
+
+    const N = Math.max(1, docs.length);
+    const idf = new Map();
+    df.forEach((cnt, term) => {
+      idf.set(term, Math.log((N + 1) / (cnt + 0.7)) + 0.6);
+    });
+
+    return { kb, synMap, catMap, itemMap, docs, idf };
+  }
+
+  function searchAssistant(query, limit = 5) {
+    const idx = state.assistantIdx;
+    if (!idx) return [];
+    const qt = asstTokenize(query, idx.synMap);
+    if (!qt.norm) return [];
+
+    const qTerms = [...qt.stems, ...qt.bigrams];
+    const results = [];
+
+    for (const doc of idx.docs) {
+      let score = 0;
+
+      // 1. Exact or strong phrase match on canonical question & aliases
+      if (doc.qNorm === qt.norm) {
+        score += 120;
+      } else if (doc.aliasNorms.includes(qt.norm)) {
+        score += 110;
+      } else {
+        if (qt.norm.length >= 6 && (doc.qNorm.includes(qt.norm) || qt.norm.includes(doc.qNorm))) {
+          score += 26;
+        }
+        for (const al of doc.aliasNorms) {
+          if (al.length >= 6 && qt.norm.length >= 6 && (al.includes(qt.norm) || qt.norm.includes(al))) {
+            score += 22;
+            break;
+          }
+        }
+      }
+
+      // 2. Multi-word keyword phrase match
+      for (const phr of doc.kwPhrases) {
+        if (qt.norm.includes(phr)) {
+          score += 18;
+        }
+      }
+
+      // 3. Weighted token + fuzzy matching
+      let matchedCount = 0;
+      for (const term of qTerms) {
+        const w = idx.idf.get(term) || 2.2;
+        if (doc.kwStems.has(term)) {
+          score += 6.5 * w;
+          matchedCount++;
+          continue;
+        }
+        if (doc.bodyStems.has(term)) {
+          score += 3.6 * w;
+          matchedCount++;
+          continue;
+        }
+        // Prefix or Levenshtein typo tolerance for tokens >= 4 chars
+        if (term.length >= 4 && !term.includes("_")) {
+          const maxD = term.length >= 8 ? 2 : 1;
+          let bestLocal = 0;
+          for (const k of doc.kwList) {
+            if (k.length < 4 || k.includes("_")) continue;
+            if (k.startsWith(term) || term.startsWith(k)) {
+              bestLocal = Math.max(bestLocal, 4.8 * (idx.idf.get(k) || 2.0));
+              break;
+            }
+            if (asstEditDist(term, k, maxD) <= maxD) {
+              bestLocal = Math.max(bestLocal, 3.8 * (idx.idf.get(k) || 2.0));
+            }
+          }
+          if (!bestLocal) {
+            for (const b of doc.bodyList) {
+              if (b.length < 4 || b.includes("_")) continue;
+              if (b.startsWith(term) || term.startsWith(b)) {
+                bestLocal = Math.max(bestLocal, 2.5 * (idx.idf.get(b) || 1.8));
+                break;
+              }
+              if (asstEditDist(term, b, maxD) <= maxD) {
+                bestLocal = Math.max(bestLocal, 2.1 * (idx.idf.get(b) || 1.8));
+              }
+            }
+          }
+          if (bestLocal > 0) {
+            score += bestLocal;
+            matchedCount += 0.85;
+          }
+        }
+      }
+
+      if (score > 0 && qTerms.length > 0) {
+        const coverage = Math.min(1, matchedCount / qTerms.length);
+        score *= 0.85 + 0.55 * coverage;
+        results.push({ item: doc.item, score, coverage });
+      }
+    }
+
+    results.sort((a, b) => b.score - a.score);
+    return results.slice(0, limit);
+  }
+
+  function initAssistant() {
+    const asst = state.core && state.core.assistant;
+    const fab = $("#assistantFab");
+    if (!asst || !Array.isArray(asst.items)) {
+      if (fab) fab.hidden = true;
+      return;
+    }
+    state.assistantIdx = buildAssistantIndex(asst);
+    if (fab) fab.hidden = false;
+    const cntEl = $("#assistantFabCount");
+    if (cntEl) cntEl.textContent = String(asst.items.length);
+    const titleEl = $("#assistantTitle");
+    if (titleEl && asst.meta && asst.meta.botName) titleEl.textContent = asst.meta.botName;
+    const subEl = $("#assistantSub");
+    if (subEl && asst.meta && asst.meta.botSub) subEl.textContent = asst.meta.botSub;
+
+    if (!state.assistantInited) {
+      state.assistantInited = true;
+      resetAssistantChat();
+      renderAssistantCatalog();
+    }
+  }
+
+  function setAssistantOpen(open, view = "chat") {
+    const drawer = $("#assistantDrawer");
+    const fab = $("#assistantFab");
+    if (!drawer || !state.assistantIdx) return;
+    state.assistantOpen = Boolean(open);
+    drawer.hidden = !state.assistantOpen;
+    if (fab) {
+      fab.classList.toggle("is-hidden", state.assistantOpen);
+      fab.setAttribute("aria-expanded", String(state.assistantOpen));
+    }
+    if (state.assistantOpen) {
+      setAssistantView(view);
+      setTimeout(() => {
+        if (state.assistantView === "chat") {
+          const inp = $("#assistantInput");
+          if (inp && window.innerWidth > 640) inp.focus();
+          scrollAssistantBottom();
+        } else {
+          const sInp = $("#assistantCatalogSearch");
+          if (sInp && window.innerWidth > 640) sInp.focus();
+        }
+      }, 60);
+    }
+  }
+
+  function setAssistantView(view) {
+    state.assistantView = view === "catalog" ? "catalog" : "chat";
+    const chatV = $("#assistantChatView");
+    const catV = $("#assistantCatalogView");
+    const catBtn = $("#assistantCatalogBtn");
+    if (chatV) chatV.hidden = state.assistantView !== "chat";
+    if (catV) catV.hidden = state.assistantView !== "catalog";
+    if (catBtn) catBtn.classList.toggle("active", state.assistantView === "catalog");
+    if (state.assistantView === "catalog") renderAssistantCatalog();
+  }
+
+  function scrollAssistantBottom() {
+    const box = $("#assistantMessages");
+    if (box) box.scrollTop = box.scrollHeight;
+  }
+
+  function resetAssistantChat() {
+    const box = $("#assistantMessages");
+    const asst = state.core && state.core.assistant;
+    if (!box || !asst) return;
+    const chipsHtml = (asst.meta.quickChips || [])
+      .map((q) => `<button type="button" class="asst-chip" data-asst-ask="${escapeHtml(q)}">${escapeHtml(q)}</button>`)
+      .join("");
+    box.innerHTML = `
+      <div class="asst-msg bot">
+        <div class="asst-bubble">${asst.meta.greeting}</div>
+        <div class="asst-chips">${chipsHtml}</div>
+      </div>
+    `;
+    const bar = $("#assistantSuggestBar");
+    if (bar) bar.hidden = true;
+    scrollAssistantBottom();
+  }
+
+  function renderActionBtnHtml(act) {
+    if (act.type === "jump") {
+      const anchorAttr = act.anchor ? ` data-jump-anchor="${escapeHtml(act.anchor)}"` : "";
+      const subAttr = act.sub ? ` data-jump-sub="${escapeHtml(act.sub)}"` : "";
+      return `<button type="button" class="asst-act-btn" data-jump-tab="${escapeHtml(act.tab)}"${subAttr}${anchorAttr} data-asst-close-mobile="1">${escapeHtml(act.label)}</button>`;
+    }
+    if (act.type === "copy") {
+      return `<button type="button" class="asst-act-btn" data-copy-text="${escapeHtml(act.text)}">${escapeHtml(act.label)}</button>`;
+    }
+    if (act.type === "link" && state.core && state.core.links && state.core.links[act.linkKey]) {
+      return `<a class="asst-act-btn" href="${escapeHtml(state.core.links[act.linkKey])}" target="_blank" rel="noopener noreferrer">${escapeHtml(act.label)}</a>`;
+    }
+    return "";
+  }
+
+  function buildBotAnswerHtml(item, alternatives = []) {
+    const idx = state.assistantIdx;
+    const cat = idx.catMap.get(item.cat);
+    const catBadge = cat ? `<div class="asst-answer-cat">${cat.icon} ${escapeHtml(cat.label)}</div>` : "";
+    const devTipText = item.deviceTips && item.deviceTips[state.device];
+    const devLabel = state.device === "iphone" ? "iPhone" : state.device === "android" ? "Android" : "ПК";
+    const devTipHtml = devTipText
+      ? `<div class="asst-device-tip"><strong>💡 Для вашего ${devLabel}:</strong> ${escapeHtml(devTipText)}</div>`
+      : "";
+    const actionsHtml =
+      Array.isArray(item.actions) && item.actions.length
+        ? `<div class="asst-actions">${item.actions.map(renderActionBtnHtml).join("")}</div>`
+        : "";
+
+    const altIdSet = new Set(alternatives.map((a) => a.id));
+    const followups = (item.followups || [])
+      .filter((fid) => !altIdSet.has(fid))
+      .map((fid) => idx.itemMap.get(fid))
+      .filter(Boolean);
+    const followHtml = followups.length
+      ? `
+        <div class="asst-chips">
+          <div class="asst-chips-label">Часто спрашивают дальше:</div>
+          ${followups
+            .map((f) => `<button type="button" class="asst-chip" data-asst-id="${escapeHtml(f.id)}">${escapeHtml(f.q)}</button>`)
+            .join("")}
+        </div>
+      `
+      : "";
+
+    const altHtml = alternatives.length
+      ? `
+        <div class="asst-chips">
+          <div class="asst-chips-label">Или вы имели в виду:</div>
+          ${alternatives
+            .map((a) => `<button type="button" class="asst-chip" data-asst-id="${escapeHtml(a.id)}">${escapeHtml(a.q)}</button>`)
+            .join("")}
+        </div>
+      `
+      : "";
+
+    return `
+      <div class="asst-msg bot">
+        <div class="asst-bubble">
+          ${catBadge}
+          <div class="asst-answer-q">${escapeHtml(item.q)}</div>
+          <div>${item.answer}</div>
+          ${devTipHtml}
+          ${actionsHtml}
+          <div class="asst-fb-row">
+            <span>Помогло?</span>
+            <button type="button" class="asst-fb-btn" data-asst-fb="yes">👍 Да</button>
+            <button type="button" class="asst-fb-btn" data-asst-fb="no">👎 Нет</button>
+          </div>
+        </div>
+        ${altHtml}
+        ${followHtml}
+      </div>
+    `;
+  }
+
+  function appendUserAndRespond({ text, exactId = null }) {
+    const box = $("#assistantMessages");
+    const idx = state.assistantIdx;
+    if (!box || !idx) return;
+
+    if (state.assistantView !== "chat") setAssistantView("chat");
+    const bar = $("#assistantSuggestBar");
+    if (bar) bar.hidden = true;
+
+    const exactItem = exactId ? idx.itemMap.get(exactId) : null;
+    const displayUserText = exactItem ? exactItem.q : String(text || "").trim();
+    if (!displayUserText) return;
+
+    box.insertAdjacentHTML(
+      "beforeend",
+      `<div class="asst-msg user"><div class="asst-bubble">${escapeHtml(displayUserText)}</div></div>`
+    );
+
+    const typingId = `asstTyping_${Date.now()}`;
+    box.insertAdjacentHTML(
+      "beforeend",
+      `<div class="asst-msg bot" id="${typingId}"><div class="asst-typing"><span></span><span></span><span></span></div></div>`
+    );
+    scrollAssistantBottom();
+
+    setTimeout(() => {
+      const tEl = document.getElementById(typingId);
+      if (tEl) tEl.remove();
+
+      if (exactItem) {
+        box.insertAdjacentHTML("beforeend", buildBotAnswerHtml(exactItem, []));
+        scrollAssistantBottom();
+        return;
+      }
+
+      const hits = searchAssistant(displayUserText, 4);
+      const top = hits[0];
+      const second = hits[1];
+
+      if (!top || top.score < 7.5) {
+        const closeChips = hits
+          .filter((h) => h.score >= 3.0)
+          .slice(0, 3)
+          .map((h) => `<button type="button" class="asst-chip" data-asst-id="${escapeHtml(h.item.id)}">${escapeHtml(h.item.q)}</button>`)
+          .join("");
+        box.insertAdjacentHTML(
+          "beforeend",
+          `
+            <div class="asst-msg bot">
+              <div class="asst-bubble">
+                ${idx.kb.meta.fallbackHtml}
+                <div class="asst-actions">
+                  <button type="button" class="asst-act-btn" data-asst-view="catalog">📚 Открыть все 100 вопросов</button>
+                </div>
+              </div>
+              ${closeChips ? `<div class="asst-chips"><div class="asst-chips-label">Возможно, подойдёт одна из этих тем:</div>${closeChips}</div>` : ""}
+            </div>
+          `
+        );
+      } else {
+        const isAmbiguous = top.score < 22 || (second && second.score >= top.score * 0.72);
+        const alts = isAmbiguous ? hits.slice(1, 4).filter((h) => h.score >= 6.0).map((h) => h.item) : [];
+        box.insertAdjacentHTML("beforeend", buildBotAnswerHtml(top.item, alts));
+      }
+      scrollAssistantBottom();
+    }, 170);
+  }
+
+  function updateAssistantSuggestions(val) {
+    const bar = $("#assistantSuggestBar");
+    if (!bar || !state.assistantIdx) return;
+    const q = String(val || "").trim();
+    if (q.length < 2) {
+      bar.hidden = true;
+      bar.innerHTML = "";
+      return;
+    }
+    const hits = searchAssistant(q, 3).filter((h) => h.score >= 5.5);
+    if (!hits.length) {
+      bar.hidden = true;
+      bar.innerHTML = "";
+      return;
+    }
+    bar.innerHTML = hits
+      .map(
+        (h) =>
+          `<button type="button" class="asst-suggest-item" data-asst-pick-id="${escapeHtml(h.item.id)}">↳ ${escapeHtml(h.item.q)}</button>`
+      )
+      .join("");
+    bar.hidden = false;
+  }
+
+  function renderAssistantCatalog() {
+    const idx = state.assistantIdx;
+    const pillsEl = $("#assistantCatPills");
+    const listEl = $("#assistantCatalogList");
+    const searchEl = $("#assistantCatalogSearch");
+    if (!idx || !pillsEl || !listEl) return;
+
+    const cats = idx.kb.categories || [];
+    pillsEl.innerHTML = [
+      `<button type="button" class="asst-cat-pill ${state.assistantCat === "all" ? "active" : ""}" data-asst-cat="all">Все (${idx.kb.items.length})</button>`,
+      ...cats.map((c) => {
+        const cnt = idx.kb.items.filter((x) => x.cat === c.id).length;
+        return `<button type="button" class="asst-cat-pill ${state.assistantCat === c.id ? "active" : ""}" data-asst-cat="${escapeHtml(c.id)}">${c.icon} ${escapeHtml(c.label)} (${cnt})</button>`;
+      }),
+    ].join("");
+
+    const q = searchEl ? searchEl.value.trim() : "";
+    let list;
+    if (q.length >= 2) {
+      list = searchAssistant(q, 25).map((h) => h.item);
+      if (state.assistantCat !== "all") {
+        list = list.filter((it) => it.cat === state.assistantCat);
+      }
+    } else {
+      list =
+        state.assistantCat === "all"
+          ? idx.kb.items
+          : idx.kb.items.filter((it) => it.cat === state.assistantCat);
+    }
+
+    if (!list.length) {
+      listEl.innerHTML = `<div class="asst-catalog-empty">По этому запросу ничего не найдено — попробуйте другое слово или задайте вопрос в чате.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = list
+      .map((it) => {
+        const cat = idx.catMap.get(it.cat);
+        return `<button type="button" class="asst-catalog-item" data-asst-id="${escapeHtml(it.id)}"><span class="asst-catalog-item-ico">${cat ? cat.icon : "•"}</span><span>${escapeHtml(it.q)}</span></button>`;
+      })
+      .join("");
+  }
+
   // ==================== NAVIGATION & LIGHTBOX ====================
   // Listen for clipboard fallback requests from embedded Prompts iframe
   window.addEventListener("message", async (e) => {
@@ -1133,6 +1725,13 @@
     state.mediaUrls.clear();
     state.mediaLoaded = false;
     state.mediaLoading = false;
+    state.assistantOpen = false;
+    state.assistantIdx = null;
+    state.assistantInited = false;
+    const drawer = $("#assistantDrawer");
+    if (drawer) drawer.hidden = true;
+    const fab = $("#assistantFab");
+    if (fab) fab.classList.remove("is-hidden");
     $("#portalShell").hidden = true;
     $("#gateScreen").hidden = false;
     $("#keyInput").value = "";
@@ -1181,8 +1780,47 @@
     });
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !$("#lightbox").hidden) closeLightbox();
+      if (e.key === "Escape") {
+        if (!$("#lightbox").hidden) closeLightbox();
+        else if (state.assistantOpen) setAssistantOpen(false);
+      }
     });
+
+    // Chat Assistant direct controls
+    const asstFab = $("#assistantFab");
+    if (asstFab) asstFab.addEventListener("click", () => setAssistantOpen(true, "chat"));
+    const asstClose = $("#assistantCloseBtn");
+    if (asstClose) asstClose.addEventListener("click", () => setAssistantOpen(false));
+    const asstReset = $("#assistantResetBtn");
+    if (asstReset) {
+      asstReset.addEventListener("click", () => {
+        setAssistantView("chat");
+        resetAssistantChat();
+        showToast("Диалог обновлён");
+      });
+    }
+    const asstCatBtn = $("#assistantCatalogBtn");
+    if (asstCatBtn) {
+      asstCatBtn.addEventListener("click", () => {
+        setAssistantView(state.assistantView === "catalog" ? "chat" : "catalog");
+      });
+    }
+    const asstForm = $("#assistantForm");
+    const asstInput = $("#assistantInput");
+    if (asstForm && asstInput) {
+      asstForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const val = asstInput.value.trim();
+        if (!val) return;
+        asstInput.value = "";
+        appendUserAndRespond({ text: val });
+      });
+      asstInput.addEventListener("input", () => updateAssistantSuggestions(asstInput.value));
+    }
+    const asstCatSearch = $("#assistantCatalogSearch");
+    if (asstCatSearch) {
+      asstCatSearch.addEventListener("input", () => renderAssistantCatalog());
+    }
 
     // Delegated interactive actions inside decrypted portal
     document.addEventListener("click", (e) => {
@@ -1320,11 +1958,69 @@
         return;
       }
 
+      const asstOpenBtn = e.target.closest("[data-asst-open]");
+      if (asstOpenBtn) {
+        setAssistantOpen(true, asstOpenBtn.dataset.asstOpen || "chat");
+        return;
+      }
+
+      const asstOpenAskBtn = e.target.closest("[data-asst-open-ask]");
+      if (asstOpenAskBtn) {
+        setAssistantOpen(true, "chat");
+        appendUserAndRespond({ text: asstOpenAskBtn.dataset.asstOpenAsk });
+        return;
+      }
+
+      const asstAskBtn = e.target.closest("[data-asst-ask]");
+      if (asstAskBtn) {
+        appendUserAndRespond({ text: asstAskBtn.dataset.asstAsk });
+        return;
+      }
+
+      const asstIdBtn = e.target.closest("[data-asst-id], [data-asst-pick-id]");
+      if (asstIdBtn) {
+        const id = asstIdBtn.dataset.asstId || asstIdBtn.dataset.asstPickId;
+        const inp = $("#assistantInput");
+        if (inp && asstIdBtn.dataset.asstPickId) inp.value = "";
+        appendUserAndRespond({ exactId: id });
+        return;
+      }
+
+      const asstViewBtn = e.target.closest("[data-asst-view]");
+      if (asstViewBtn) {
+        setAssistantView(asstViewBtn.dataset.asstView);
+        return;
+      }
+
+      const asstCatPill = e.target.closest("[data-asst-cat]");
+      if (asstCatPill) {
+        state.assistantCat = asstCatPill.dataset.asstCat;
+        renderAssistantCatalog();
+        return;
+      }
+
+      const asstFbBtn = e.target.closest("[data-asst-fb]");
+      if (asstFbBtn) {
+        const row = asstFbBtn.closest(".asst-fb-row");
+        const val = asstFbBtn.dataset.asstFb;
+        if (row) {
+          row.innerHTML =
+            val === "yes"
+              ? `<span>Отлично! Рад был помочь 🙂</span>`
+              : `<span>Попробуйте уточнить вопрос в поле ниже или напишите Дмитрию в чат на Авито со скриншотом — он поможет лично!</span>`;
+        }
+        return;
+      }
+
       const jumpBtn = e.target.closest("[data-jump-tab]");
       if (jumpBtn) {
         const t = jumpBtn.dataset.jumpTab;
         const sub = jumpBtn.dataset.jumpSub;
-        const anchor = jumpBtn.dataset.jumpAnchor;
+        const rawAnchor = jumpBtn.dataset.jumpAnchor;
+        const anchor = rawAnchor === "auto-vpn" ? getDeviceVpnAnchor() : rawAnchor;
+        if (jumpBtn.dataset.asstCloseMobile && state.assistantOpen) {
+          setAssistantOpen(false);
+        }
         if (sub) {
           state.bonusSub = sub;
           renderBonusesTab();
