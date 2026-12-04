@@ -241,7 +241,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=6", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=7", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -962,10 +962,11 @@
     const quickChipsHtml = asst && asst.meta && Array.isArray(asst.meta.quickChips)
       ? asst.meta.quickChips
           .slice(0, 4)
-          .map(
-            (q) =>
-              `<button type="button" class="help-chat-quick-chip" data-asst-open-ask="${escapeHtml(q)}">💬 ${escapeHtml(q)}</button>`
-          )
+          .map((c) => {
+            const label = typeof c === "string" ? c : c.label;
+            const idAttr = typeof c === "object" && c.id ? ` data-asst-open-id="${escapeHtml(c.id)}"` : "";
+            return `<button type="button" class="help-chat-quick-chip" data-asst-open-ask="${escapeHtml(label)}"${idAttr}>💬 ${escapeHtml(label)}</button>`;
+          })
           .join("")
       : "";
 
@@ -1544,7 +1545,11 @@
     const asst = state.core && state.core.assistant;
     if (!box || !asst) return;
     const chipsHtml = (asst.meta.quickChips || [])
-      .map((q) => `<button type="button" class="asst-chip" data-asst-ask="${escapeHtml(q)}">${escapeHtml(q)}</button>`)
+      .map((c) => {
+        const label = typeof c === "string" ? c : c.label;
+        const idAttr = typeof c === "object" && c.id ? ` data-asst-chip-id="${escapeHtml(c.id)}"` : "";
+        return `<button type="button" class="asst-chip" data-asst-ask="${escapeHtml(label)}"${idAttr}>${escapeHtml(label)}</button>`;
+      })
       .join("");
     box.innerHTML = `
       <div class="asst-msg bot">
@@ -1642,7 +1647,7 @@
     if (bar) bar.hidden = true;
 
     const exactItem = exactId ? idx.itemMap.get(exactId) : null;
-    const displayUserText = exactItem ? exactItem.q : String(text || "").trim();
+    const displayUserText = String(text || "").trim() || (exactItem ? exactItem.q : "");
     if (!displayUserText) return;
 
     box.insertAdjacentHTML(
@@ -2035,13 +2040,19 @@
       const asstOpenAskBtn = e.target.closest("[data-asst-open-ask]");
       if (asstOpenAskBtn) {
         setAssistantOpen(true);
-        appendUserAndRespond({ text: asstOpenAskBtn.dataset.asstOpenAsk });
+        appendUserAndRespond({
+          text: asstOpenAskBtn.dataset.asstOpenAsk,
+          exactId: asstOpenAskBtn.dataset.asstOpenId || null,
+        });
         return;
       }
 
       const asstAskBtn = e.target.closest("[data-asst-ask]");
       if (asstAskBtn) {
-        appendUserAndRespond({ text: asstAskBtn.dataset.asstAsk });
+        appendUserAndRespond({
+          text: asstAskBtn.dataset.asstAsk,
+          exactId: asstAskBtn.dataset.asstChipId || null,
+        });
         return;
       }
 
