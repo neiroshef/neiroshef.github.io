@@ -317,7 +317,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=12", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=13", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -2308,6 +2308,16 @@
 
     $$(".video-mode-btn", modal).forEach((b) => b.classList.toggle("active", b.dataset.videoMode === m));
     if (stage) stage.classList.toggle("is-mobile", m === "mobile");
+
+    const qLinksEl = $("#videoQuickLinks");
+    if (qLinksEl && Array.isArray(state.core.videoGuides.quickLinks)) {
+      qLinksEl.innerHTML = state.core.videoGuides.quickLinks
+        .map(
+          (lnk) =>
+            `<a class="btn ${lnk.style === "primary" ? "btn-primary" : "btn-outline"} btn-sm" href="${escapeHtml(lnk.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(lnk.label)}</a>`
+        )
+        .join("");
+    }
 
     modal.hidden = false;
     document.body.style.overflow = "hidden";
