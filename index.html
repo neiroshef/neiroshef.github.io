@@ -7,9 +7,12 @@
   <title>Закрытый кабинет · Дмитрий НейроШеф</title>
   <link rel="icon" type="image/png" href="favicon.png?v=3" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3" />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
+  <!-- In-App Browser Detector Banner (Avito / Messengers WebView) -->
+  <div id="webviewBannerMount"></div>
+
   <!-- ==================== LOCK GATE SCREEN ==================== -->
   <main id="gateScreen" class="gate-screen">
     <div class="gate-card">
@@ -212,9 +215,35 @@
     <div class="lightbox-caption" id="lightboxCaption"></div>
   </div>
 
+  <!-- Encrypted On-Demand Video Guide Modal -->
+  <div class="video-modal" id="videoModal" hidden role="dialog" aria-modal="true" aria-label="Видеоинструкция">
+    <div class="video-modal-dialog">
+      <div class="video-modal-head">
+        <div class="video-modal-title-wrap">
+          <span class="video-modal-badge">🎬 Видеоинструкция · ~2 мин</span>
+          <div class="video-mode-tabs" role="tablist">
+            <button type="button" class="video-mode-btn" data-video-mode="mobile">📱 Телефон</button>
+            <button type="button" class="video-mode-btn" data-video-mode="pc">💻 ПК</button>
+          </div>
+        </div>
+        <button type="button" class="video-modal-close" id="videoModalClose" aria-label="Закрыть видео">&times;</button>
+      </div>
+      <div class="video-stage" id="videoStage">
+        <div class="video-loader" id="videoLoader">
+          <span class="prompts-spinner"></span>
+          <span id="videoLoaderText">Загружаем и расшифровываем видеоинструкцию...</span>
+        </div>
+        <video id="guideVideoEl" controls playsinline preload="metadata" hidden></video>
+      </div>
+      <div class="video-modal-foot">
+        <span>С русской озвучкой и крупными субтитрами (понятно даже без звука) · Работает в РФ без VPN</span>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=15"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>

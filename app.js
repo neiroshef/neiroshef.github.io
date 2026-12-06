@@ -37,7 +37,62 @@
     assistantOpen: false,
     assistantIdx: null,
     assistantInited: false,
+    videoUrls: { mobile: null, pc: null },
+    videoLoading: { mobile: false, pc: false },
+    videoMode: null,
+    webviewDismissed: false,
   };
+
+  function detectInAppBrowser() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("test_wv") === "1") return "Авито";
+    const ua = navigator.userAgent || "";
+    if (/Avito/i.test(ua)) return "Авито";
+    if (/Telegram/i.test(ua)) return "Telegram";
+    if (/VKAndroidApp|VKApp|Vkontakte/i.test(ua)) return "ВКонтакте";
+    if (/Instagram/i.test(ua)) return "Instagram";
+    if (/FBAN|FBAV/i.test(ua)) return "приложения";
+    if (/WhatsApp|Viber|OKApp|Line\//i.test(ua)) return "мессенджера";
+    if (/; wv\)/i.test(ua)) return "приложения";
+    return null;
+  }
+
+  function getShareablePortalUrl() {
+    const base = window.location.origin + window.location.pathname;
+    if (state.activeKey) return `${base}?key=${encodeURIComponent(state.activeKey)}`;
+    const inp = $("#keyInput");
+    const typed = inp ? normalizeKeyInput(inp.value) : "";
+    if (isValidKeyFormat(typed)) return `${base}?key=${encodeURIComponent(typed)}`;
+    return window.location.href;
+  }
+
+  function renderWebviewBanner() {
+    const mount = $("#webviewBannerMount");
+    if (!mount) return;
+    const appName = detectInAppBrowser();
+    if (!appName || state.webviewDismissed) {
+      mount.innerHTML = "";
+      return;
+    }
+    const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+    const stepsText = isIos
+      ? "Нажмите значок компаса / «Поделиться» внизу экрана и выберите «Открыть в Safari» (или скопируйте ссылку ниже и вставьте в Safari)."
+      : "Нажмите три точки «⋮» в правом верхнем углу и выберите «Открыть в Chrome» (или скопируйте ссылку ниже и вставьте в Chrome).";
+    mount.innerHTML = `
+      <div class="webview-banner" role="region" aria-label="Откройте в обычном браузере">
+        <div class="webview-banner-inner">
+          <div class="webview-banner-body">
+            <div class="webview-banner-title">⚠️ Вы открыли кабинет внутри ${escapeHtml(appName)} — здесь вход может сбрасываться</div>
+            <div class="webview-banner-text">${escapeHtml(stepsText)}</div>
+          </div>
+          <div class="webview-banner-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-copy-portal-url="1">📋 Скопировать ссылку</button>
+            <button type="button" class="webview-banner-close" data-dismiss-wv="1" aria-label="Скрыть">&times;</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
 
   function detectDefaultDevice() {
     const saved = localStorage.getItem(STORAGE_DEVICE);
@@ -262,7 +317,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=8", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=9", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -454,21 +509,30 @@
         msg: `Почта @${dom} не подходит! Для получения доступа на платформе с ИИ нужна строго почта @${cfg.targetDomain} — иначе возможны ошибки при работе и значительно меньшие лимиты.`,
       };
     }
+    const allowed = Array.isArray(cfg.allowedDomains) && cfg.allowedDomains.length ? cfg.allowedDomains : [cfg.targetDomain];
     if (dom === cfg.targetDomain) {
       return {
         kind: "ok",
         msg: `✓ Формат идеальный! Адрес сохранён только в вашем браузере — можно копировать на Этапе 2.`,
       };
     }
+    if (allowed.includes(dom)) {
+      return {
+        kind: "ok",
+        msg: `✓ Отлично! Почта @${dom} — родной домен Microsoft, подходит на 100%. Адрес сохранён в браузере — смело переходите к Этапу 2.`,
+      };
+    }
     return {
       kind: "err",
-      msg: `Почта @${dom} не подходит! Для получения доступа на платформе с ИИ нужна строго только @${cfg.targetDomain} — с любой другой почтой возможны ошибки и значительно меньшие лимиты.`,
+      msg: `Почта @${dom} не подходит! Для получения доступа на платформе с ИИ нужна строго почта @${cfg.targetDomain} — с любой другой почтой возможны ошибки и значительно меньшие лимиты.`,
     };
   }
 
   function renderEmailHelperHTML() {
     const cfg = state.core.emailCheck;
     const check = evaluateEmail(state.savedEmail);
+    const altList = (cfg.allowedDomains || []).filter((d) => d !== cfg.targetDomain);
+    const altHint = altList.length ? ` (также подходят старые ящики Microsoft ${altList.map((d) => "@" + d).join(" / ")})` : "";
     const statusHtml = check
       ? `
         <div class="email-status ${check.kind}">
@@ -482,7 +546,7 @@
       <div class="email-helper-card">
         <div class="email-helper-title">🛡️ Проверьте и сохраните вашу новую почту от опечаток</div>
         <div style="font-size:13px;color:var(--text-secondary)">
-          Подходит строго только @${escapeHtml(cfg.targetDomain)}. Адрес хранится только у вас в браузере (никуда не отправляется) — проверим формат и дадим кнопку копирования на Этапе 2.
+          Подходит почта @${escapeHtml(cfg.targetDomain)}${escapeHtml(altHint)}. Адрес хранится только у вас в браузере (никуда не отправляется) — проверим формат и дадим кнопку копирования на Этапе 2.
         </div>
         <div class="email-helper-row">
           <input type="text" id="emailCheckInput" value="${escapeHtml(state.savedEmail)}" placeholder="${escapeHtml(cfg.placeholder)}" autocomplete="off" spellcheck="false" />
@@ -831,6 +895,7 @@
             <p class="club-hero-sub">От создания почты до первого фото или ответа нейросети. Выберите нужный этап ниже — скриншоты подстраиваются под ваше устройство.</p>
           </div>
           <div class="hero-top-actions">
+            ${core.videoGuides ? `<button type="button" class="btn btn-video btn-sm" data-open-video="${isMobileDevice() ? "mobile" : "pc"}">▶ Видео (2 мин)</button>` : ""}
             <button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Бесплатный VPN</button>
           </div>
         </div>
@@ -884,6 +949,26 @@
           ${renderBlocksHTML(core.main.intro, "intro")}
         </div>
       </div>
+
+      ${
+        core.videoGuides
+          ? `
+        <div class="video-promo-card">
+          <div class="video-promo-left">
+            <span class="video-promo-icon" aria-hidden="true">▶</span>
+            <div>
+              <div class="video-promo-title">Проще один раз увидеть? Короткая видеоинструкция (2 мин)</div>
+              <div class="video-promo-sub">Пошаговый запуск от А до Я с русской озвучкой и крупными субтитрами · работает без VPN</div>
+            </div>
+          </div>
+          <div class="video-promo-btns">
+            <button type="button" class="btn ${isMobileDevice() ? "btn-primary" : "btn-outline"} btn-sm" data-open-video="mobile">📱 Для телефона</button>
+            <button type="button" class="btn ${!isMobileDevice() ? "btn-primary" : "btn-outline"} btn-sm" data-open-video="pc">💻 Для ПК</button>
+          </div>
+        </div>
+      `
+          : ""
+      }
 
       ${stagesHtml}
 
@@ -2163,16 +2248,119 @@
         return;
       }
 
+      const copyPortalBtn = e.target.closest("[data-copy-portal-url]");
+      if (copyPortalBtn) {
+        copyText(getShareablePortalUrl(), "Ссылка с вашим ключом скопирована! Вставьте её в Chrome или Safari.");
+        return;
+      }
+
+      const dismissWvBtn = e.target.closest("[data-dismiss-wv]");
+      if (dismissWvBtn) {
+        state.webviewDismissed = true;
+        renderWebviewBanner();
+        return;
+      }
+
+      const openVidBtn = e.target.closest("[data-open-video]");
+      if (openVidBtn) {
+        loadAndPlayVideo(openVidBtn.dataset.openVideo);
+        return;
+      }
+
+      const vidModeBtn = e.target.closest("[data-video-mode]");
+      if (vidModeBtn) {
+        loadAndPlayVideo(vidModeBtn.dataset.videoMode);
+        return;
+      }
+
+      if (e.target.closest("#videoModalClose") || e.target.id === "videoModal") {
+        closeVideoModal();
+        return;
+      }
+
       const zoomEl = e.target.closest("[data-zoom-src]");
       if (zoomEl) {
         openLightbox(zoomEl.dataset.zoomSrc, zoomEl.dataset.zoomCap || "");
       }
     });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        const vm = $("#videoModal");
+        if (vm && !vm.hidden) closeVideoModal();
+      }
+    });
+  }
+
+  // ==================== ENCRYPTED ON-DEMAND VIDEO PLAYER ====================
+  async function loadAndPlayVideo(mode) {
+    const m = mode === "mobile" ? "mobile" : "pc";
+    state.videoMode = m;
+    const modal = $("#videoModal");
+    const stage = $("#videoStage");
+    const loader = $("#videoLoader");
+    const loaderText = $("#videoLoaderText");
+    const videoEl = $("#guideVideoEl");
+    if (!modal || !videoEl || !state.core || !state.core.videoGuides) return;
+
+    const cfg = state.core.videoGuides[m];
+    if (!cfg) return;
+
+    $$(".video-mode-btn", modal).forEach((b) => b.classList.toggle("active", b.dataset.videoMode === m));
+    if (stage) stage.classList.toggle("is-mobile", m === "mobile");
+
+    modal.hidden = false;
+    document.body.style.overflow = "hidden";
+
+    if (state.videoUrls[m]) {
+      if (loader) loader.hidden = true;
+      videoEl.hidden = false;
+      if (videoEl.src !== state.videoUrls[m]) {
+        videoEl.src = state.videoUrls[m];
+      }
+      videoEl.currentTime = 0;
+      videoEl.play().catch(() => {});
+      return;
+    }
+
+    videoEl.pause();
+    videoEl.hidden = true;
+    if (loader) loader.hidden = false;
+    if (loaderText) loaderText.textContent = "Загружаем и расшифровываем видеоинструкцию...";
+
+    try {
+      const resp = await fetch(cfg.file, { cache: "force-cache" });
+      if (!resp.ok) throw new Error("Video fetch failed");
+      const encBuf = await resp.arrayBuffer();
+      const plainBuf = await decryptVaultBytes(state.masterCryptoKey, encBuf);
+      const url = URL.createObjectURL(new Blob([plainBuf], { type: "video/mp4" }));
+      state.videoUrls[m] = url;
+
+      if (state.videoMode !== m || modal.hidden) return;
+      if (loader) loader.hidden = true;
+      videoEl.hidden = false;
+      videoEl.src = url;
+      videoEl.play().catch(() => {});
+    } catch (err) {
+      console.error("Video decrypt error:", err);
+      if (loaderText) loaderText.textContent = "Не удалось загрузить видео. Проверьте интернет и попробуйте снова.";
+    }
+  }
+
+  function closeVideoModal() {
+    const modal = $("#videoModal");
+    const videoEl = $("#guideVideoEl");
+    if (videoEl) {
+      videoEl.pause();
+    }
+    if (modal) modal.hidden = true;
+    document.body.style.overflow = "";
   }
 
   // ==================== BOOT ====================
   async function init() {
     initTheme();
+    renderWebviewBanner();
     bindEvents();
 
     const params = new URLSearchParams(window.location.search);
