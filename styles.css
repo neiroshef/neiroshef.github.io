@@ -3068,7 +3068,7 @@ a:hover {
 .video-modal {
   position: fixed;
   inset: 0;
-  z-index: 260;
+  z-index: 1020;
   background: rgba(4, 10, 8, 0.86);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
