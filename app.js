@@ -957,8 +957,8 @@
           <div class="video-promo-left">
             <span class="video-promo-icon" aria-hidden="true">▶</span>
             <div>
-              <div class="video-promo-title">Проще один раз увидеть? Короткая видеоинструкция (2 мин)</div>
-              <div class="video-promo-sub">Пошаговый запуск от А до Я с русской озвучкой и крупными субтитрами · работает без VPN</div>
+              <div class="video-promo-title">Видеоинструкция по запуску (2 мин)</div>
+              <div class="video-promo-sub">Все шаги от А до Я с русской озвучкой и крупными субтитрами · работает без VPN</div>
             </div>
           </div>
           <div class="video-promo-btns">
