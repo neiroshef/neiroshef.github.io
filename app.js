@@ -901,7 +901,6 @@
             <p class="club-hero-sub">От создания почты до первого фото или ответа нейросети. Выберите нужный этап ниже — скриншоты подстраиваются под ваше устройство.</p>
           </div>
           <div class="hero-top-actions">
-            ${core.videoGuides ? `<button type="button" class="btn btn-video btn-sm" data-open-video="${isMobileDevice() ? "mobile" : "pc"}">▶ Видео (2 мин)</button>` : ""}
             <button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Бесплатный VPN</button>
             ${core.secretBonus ? `<button type="button" class="btn btn-secret-hero btn-sm" data-jump-tab="bonuses" data-jump-sub="secret">🎁 ${escapeHtml(core.secretBonus.tabLabel)}</button>` : ""}
           </div>

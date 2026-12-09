@@ -3262,6 +3262,11 @@ a:hover {
 
 
 /* ==================== BONUS #3 (SECRET LOCK + INTERACTIVE SIMULATOR + GALLERY) ==================== */
+.club-hero-top > .hero-top-actions {
+  flex: 0 0 auto;
+  justify-content: flex-end;
+}
+
 .btn-secret-hero {
   background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(59, 130, 246, 0.2));
   border: 1px solid rgba(16, 185, 129, 0.55);
