@@ -322,7 +322,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=18", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=19", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -1423,13 +1423,13 @@
         </div>
 
         <div class="stage-body">
-          <div class="b3-vpn-alert">
-            <div class="b3-vpn-alert-head">⚠️ ${escapeHtml(U.vpnNoticeTitle)}</div>
+          <div class="b3-vpn-alert b3-launch-box">
+            <div class="b3-vpn-alert-head">🚀 ${escapeHtml(U.vpnNoticeTitle)}</div>
             <p>${escapeHtml(U.vpnNoticeText)}</p>
             <div class="b3-action-row">
-              <a class="btn btn-primary" href="${escapeHtml(U.platformUrl)}" target="_blank" rel="noopener noreferrer">🚀 Открыть платформу (с VPN) ↗</a>
+              <a class="btn btn-primary" href="${escapeHtml(U.platformUrl)}" target="_blank" rel="noopener noreferrer">🚀 Открыть платформу ↗</a>
               <a class="btn btn-outline" href="${escapeHtml(U.outlookUrl)}" target="_blank" rel="noopener noreferrer">📧 Почта Outlook (код входа) ↗</a>
-              <button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Бесплатный VPN для РФ</button>
+              <button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Если нужен VPN</button>
             </div>
           </div>
 
