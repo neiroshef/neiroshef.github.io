@@ -322,7 +322,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=15", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=16", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -2640,7 +2640,7 @@
         if (errEl) errEl.hidden = true;
         renderBonusesTab();
         renderStartTab();
-        showToast("🎉 Бонус №3 успешно активирован!");
+        showToast("🎉 Секретный бонус успешно активирован!");
       } else if (errEl) {
         errEl.textContent = (sb.locked && sb.locked.errorMsg) || "Неверный код активации.";
         errEl.hidden = false;
