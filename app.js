@@ -1002,23 +1002,6 @@
         ${capsHtml}
       </div>
 
-      ${
-        core.secretBonus && core.secretBonus.teaserBanner
-          ? `
-      <div class="bonus3-teaser-card">
-        <div class="bonus3-teaser-left">
-          <span class="stage-badge">${escapeHtml(core.secretBonus.teaserBanner.badge)}</span>
-          <h3>${escapeHtml(core.secretBonus.teaserBanner.title)}</h3>
-          <p>${escapeHtml(core.secretBonus.teaserBanner.sub)}</p>
-        </div>
-        <button type="button" class="btn btn-primary" data-jump-tab="bonuses" data-jump-sub="secret">
-          ${escapeHtml(isBonus3Open(core) ? core.secretBonus.teaserBanner.ctaUnlocked : core.secretBonus.teaserBanner.ctaLocked)}
-        </button>
-      </div>
-      `
-          : ""
-      }
-
       <div class="review-banner">
         <div>
           <h3>Всё получилось и нейросети заработали?</h3>
