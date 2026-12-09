@@ -322,7 +322,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=16", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=17", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -2629,8 +2629,8 @@
       if (!sb) return;
       const inp = $("#secretBonusInput", sbForm);
       const errEl = $("#secretBonusError");
-      const raw = (inp ? inp.value : "").trim().toUpperCase().replace(/\s+/g, "");
-      const allowed = (sb.codes || []).map((c) => String(c).trim().toUpperCase().replace(/\s+/g, ""));
+      const raw = (inp ? inp.value : "").trim().toUpperCase().replace(/[\s\-–—]+/g, "");
+      const allowed = (sb.codes || []).map((c) => String(c).trim().toUpperCase().replace(/[\s\-–—]+/g, ""));
       if (raw && allowed.includes(raw)) {
         state.bonus3Unlocked = true;
         state.bonus3OwnerPreview = null;
