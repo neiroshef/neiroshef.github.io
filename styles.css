@@ -3262,6 +3262,91 @@ a:hover {
 
 
 /* ==================== BONUS #3 (SECRET LOCK + INTERACTIVE SIMULATOR + GALLERY) ==================== */
+.btn-secret-hero {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(59, 130, 246, 0.2));
+  border: 1px solid rgba(16, 185, 129, 0.55);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.btn-secret-hero:hover {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.32), rgba(59, 130, 246, 0.28));
+  border-color: var(--accent);
+}
+
+.nav-bonus-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 999px;
+  margin-left: 3px;
+}
+
+.nav-bonus-pill.is-locked {
+  background: rgba(16, 185, 129, 0.22);
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.48);
+  animation: b3Pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes b3Pulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.48), 0 0 0 0 rgba(16, 185, 129, 0.35); }
+  50% { box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.72), 0 0 0 6px rgba(16, 185, 129, 0); }
+}
+
+.bonus3-top-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 16px;
+  margin: 0 0 18px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(59, 130, 246, 0.12));
+  border: 1.5px solid rgba(16, 185, 129, 0.48);
+  box-shadow: 0 6px 22px rgba(16, 185, 129, 0.1);
+}
+
+.bonus3-top-strip.is-open {
+  background: rgba(16, 185, 129, 0.08);
+  border-color: rgba(16, 185, 129, 0.28);
+  box-shadow: none;
+}
+
+.bonus3-top-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  min-width: 0;
+}
+
+.bonus3-top-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #062118;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.bonus3-top-text {
+  font-size: 13.8px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.bonus3-top-cta {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .bonus3-teaser-card {
   display: flex;
   align-items: center;
@@ -3270,14 +3355,19 @@ a:hover {
   padding: 20px 22px;
   margin: 22px 0 18px;
   border-radius: 18px;
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.13), rgba(59, 130, 246, 0.11));
-  border: 1px solid rgba(16, 185, 129, 0.34);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(59, 130, 246, 0.11));
+  border: 1.5px solid rgba(16, 185, 129, 0.42);
 }
 
 .bonus3-teaser-left {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 6px;
+}
+
+.bonus3-teaser-left .stage-badge {
+  align-self: flex-start;
 }
 
 .bonus3-teaser-left h3 {
@@ -3295,7 +3385,8 @@ a:hover {
 }
 
 .sub-tab-secret {
-  border-color: rgba(16, 185, 129, 0.38);
+  border-color: rgba(16, 185, 129, 0.52);
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.16);
 }
 
 .b3-tab-state {
@@ -3848,6 +3939,16 @@ a:hover {
 }
 
 @media (max-width: 720px) {
+  .bonus3-top-strip {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  .bonus3-top-cta {
+    width: 100%;
+    justify-content: center;
+  }
   .bonus3-teaser-card {
     flex-direction: column;
     align-items: stretch;

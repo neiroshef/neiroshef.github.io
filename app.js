@@ -322,7 +322,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=17", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=18", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -903,6 +903,7 @@
           <div class="hero-top-actions">
             ${core.videoGuides ? `<button type="button" class="btn btn-video btn-sm" data-open-video="${isMobileDevice() ? "mobile" : "pc"}">▶ Видео (2 мин)</button>` : ""}
             <button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Бесплатный VPN</button>
+            ${core.secretBonus ? `<button type="button" class="btn btn-secret-hero btn-sm" data-jump-tab="bonuses" data-jump-sub="secret">🎁 ${escapeHtml(core.secretBonus.tabLabel)}</button>` : ""}
           </div>
         </div>
 
@@ -971,6 +972,22 @@
             <button type="button" class="btn ${isMobileDevice() ? "btn-primary" : "btn-outline"} btn-sm" data-open-video="mobile">📱 Для телефона</button>
             <button type="button" class="btn ${!isMobileDevice() ? "btn-primary" : "btn-outline"} btn-sm" data-open-video="pc">💻 Для ПК</button>
           </div>
+        </div>
+      `
+          : ""
+      }
+
+      ${
+        core.secretBonus && core.secretBonus.topStrip
+          ? `
+        <div class="bonus3-top-strip ${isBonus3Open(core) ? "is-open" : ""}" role="region" aria-label="Дополнительный бонус">
+          <div class="bonus3-top-left">
+            <span class="bonus3-top-badge">${escapeHtml(core.secretBonus.topStrip.badge)}</span>
+            <span class="bonus3-top-text">${escapeHtml(isBonus3Open(core) ? core.secretBonus.topStrip.textUnlocked : core.secretBonus.topStrip.textLocked)}</span>
+          </div>
+          <button type="button" class="btn ${isBonus3Open(core) ? "btn-outline" : "btn-primary"} btn-sm bonus3-top-cta" data-jump-tab="bonuses" data-jump-sub="secret">
+            ${escapeHtml(isBonus3Open(core) ? core.secretBonus.topStrip.ctaUnlocked : core.secretBonus.topStrip.ctaLocked)}
+          </button>
         </div>
       `
           : ""
@@ -1539,6 +1556,13 @@
     `;
 
     hydrateVaultImages($("#bonusesMount"));
+
+    const bonusNavBadge = $("#bonusNavBadge");
+    if (bonusNavBadge && core.secretBonus) {
+      const opened = isBonus3Open(core);
+      bonusNavBadge.textContent = opened ? "✓" : "🎁";
+      bonusNavBadge.classList.toggle("is-locked", !opened);
+    }
   }
 
   // ==================== SMART RUSSIAN NLU CHAT ASSISTANT (PRO OFFLINE ENGINE) ====================
