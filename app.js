@@ -12,19 +12,24 @@
   const STORAGE_DONE = "ns_club_done_v1";
   const STORAGE_MODE = "ns_club_readmode_v1";
   const STORAGE_EMAIL = "ns_club_saved_email_v1";
+  const STORAGE_BONUS3 = "ns_club_bonus3_v1";
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
   const state = {
     activeKey: null,
+    activeKeyId: null,
     masterCryptoKey: null,
     core: null,
     mediaUrls: new Map(),
     mediaLoading: false,
     mediaLoaded: false,
     tab: "start",
-    bonusSub: "vpn", // vpn | flow | pdf
+    bonusSub: "vpn", // vpn | flow | pdf | secret
+    bonus3Unlocked: loadString(STORAGE_BONUS3, "") === "1",
+    bonus3OwnerPreview: null, // null | "locked" | "unlocked"
+    bonus3SimId: "",
     device: detectDefaultDevice(),
     readMode: loadReadMode(), // "list" | "wizard"
     stageStepIdx: { "stage-1": 0, "stage-2": 0, "stage-3": 0 },
@@ -317,12 +322,13 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=13", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=14", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
 
       state.activeKey = code;
+      state.activeKeyId = lookupId;
       state.masterCryptoKey = masterCryptoKey;
       state.core = core;
 
@@ -348,7 +354,7 @@
     if (state.mediaLoading || state.mediaLoaded || !state.masterCryptoKey) return;
     state.mediaLoading = true;
     try {
-      const resp = await fetch("vault-media.enc?v=3");
+      const resp = await fetch("vault-media.enc?v=4");
       if (!resp.ok) return;
       const decrypted = await decryptVaultBytes(state.masterCryptoKey, await resp.arrayBuffer());
       const plain = new Uint8Array(decrypted);
@@ -698,7 +704,7 @@
     }
     renderStartTab();
 
-    if (urlSub && ["flow", "vpn", "pdf"].includes(urlSub)) {
+    if (urlSub && ["flow", "vpn", "pdf", "secret"].includes(urlSub)) {
       state.bonusSub = urlSub;
       renderBonusesTab();
     }
@@ -980,6 +986,23 @@
         ${capsHtml}
       </div>
 
+      ${
+        core.secretBonus && core.secretBonus.teaserBanner
+          ? `
+      <div class="bonus3-teaser-card">
+        <div class="bonus3-teaser-left">
+          <span class="stage-badge">${escapeHtml(core.secretBonus.teaserBanner.badge)}</span>
+          <h3>${escapeHtml(core.secretBonus.teaserBanner.title)}</h3>
+          <p>${escapeHtml(core.secretBonus.teaserBanner.sub)}</p>
+        </div>
+        <button type="button" class="btn btn-primary" data-jump-tab="bonuses" data-jump-sub="secret">
+          ${escapeHtml(isBonus3Open(core) ? core.secretBonus.teaserBanner.ctaUnlocked : core.secretBonus.teaserBanner.ctaLocked)}
+        </button>
+      </div>
+      `
+          : ""
+      }
+
       <div class="review-banner">
         <div>
           <h3>Всё получилось и нейросети заработали?</h3>
@@ -1158,12 +1181,297 @@
     }
   }
 
+  function isOwnerKey(core) {
+    return Boolean(core && core.secretBonus && core.secretBonus.ownerKeyId && state.activeKeyId === core.secretBonus.ownerKeyId);
+  }
+
+  function isBonus3Open(core) {
+    if (isOwnerKey(core) && state.bonus3OwnerPreview !== null) {
+      return state.bonus3OwnerPreview === "unlocked";
+    }
+    return Boolean(state.bonus3Unlocked);
+  }
+
+  function renderVaultFigure(imgId, caption) {
+    if (!imgId) return "";
+    const cap = caption || "";
+    return `
+      <figure class="vault-img-wrap loading b3-figure" data-zoom-cap="${escapeHtml(cap)}">
+        <img data-vault-img="${escapeHtml(imgId)}" alt="${escapeHtml(cap)}" decoding="async" />
+        ${cap ? `<figcaption class="vault-img-cap">${escapeHtml(cap)}</figcaption>` : ""}
+      </figure>
+    `;
+  }
+
+  function renderSecretBonusHtml(core) {
+    const sb = core.secretBonus;
+    if (!sb) return "";
+    const owner = isOwnerKey(core);
+    const open = isBonus3Open(core);
+
+    const ownerBar = owner
+      ? `
+        <div class="b3-owner-bar">
+          <span>🔑 Режим владельца:</span>
+          <div class="b3-owner-btns">
+            <button type="button" class="btn btn-sm ${!open ? "btn-primary" : "btn-outline"}" data-b3-owner-toggle="locked">🔒 Вид с замком</button>
+            <button type="button" class="btn btn-sm ${open ? "btn-primary" : "btn-outline"}" data-b3-owner-toggle="unlocked">🔓 Открытый гайд</button>
+          </div>
+        </div>
+      `
+      : "";
+
+    if (!open) {
+      const L = sb.locked;
+      return `
+        ${ownerBar}
+        <article class="stage-card b3-lock-card">
+          <div class="stage-head">
+            <div>
+              <span class="stage-badge">${escapeHtml(L.badge)}</span>
+              <h2>${escapeHtml(L.title)}</h2>
+              <p class="stage-sub">${escapeHtml(L.subtitle)}</p>
+            </div>
+          </div>
+
+          <div class="stage-body">
+            <div class="b3-hl-grid">
+              ${L.highlights
+                .map(
+                  (h) => `
+                  <div class="b3-hl-item">
+                    <div class="b3-hl-icon" aria-hidden="true">${h.icon}</div>
+                    <div>
+                      <div class="b3-hl-title">${escapeHtml(h.title)}</div>
+                      <div class="b3-hl-desc">${escapeHtml(h.desc)}</div>
+                    </div>
+                  </div>
+                `
+                )
+                .join("")}
+            </div>
+
+            <div class="b3-unlock-box">
+              <h3>${escapeHtml(L.unlockTitle)}</h3>
+              <ol class="b3-unlock-steps">
+                ${L.unlockSteps.map((s) => `<li>${s}</li>`).join("")}
+              </ol>
+              <p class="b3-unlock-note">${escapeHtml(L.unlockNote)}</p>
+
+              <form id="secretBonusForm" class="b3-code-form" novalidate>
+                <input
+                  type="text"
+                  id="secretBonusInput"
+                  class="b3-code-input"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  maxlength="24"
+                  placeholder="${escapeHtml(L.inputPlaceholder)}"
+                  required
+                />
+                <button type="submit" class="btn btn-primary">${escapeHtml(L.submitLabel)}</button>
+              </form>
+              <div id="secretBonusError" class="gate-error" role="alert" hidden></div>
+
+              ${
+                core.links && core.links.avitoReviewUrl
+                  ? `<div class="b3-unlock-links">
+                      <a class="btn btn-outline btn-sm" href="${escapeHtml(core.links.avitoReviewUrl)}" target="_blank" rel="noopener noreferrer">⭐ Перейти к отзывам на Авито &rarr;</a>
+                    </div>`
+                  : ""
+              }
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    const U = sb.unlocked;
+    const scenarios = U.scenarios || [];
+    const activeSc = scenarios.find((s) => s.id === state.bonus3SimId) || scenarios[0];
+    if (activeSc && !state.bonus3SimId) state.bonus3SimId = activeSc.id;
+
+    const stepsHtml = (U.loginSteps || [])
+      .map(
+        (st) => `
+          <div class="b3-step-card">
+            <div class="b3-step-head">
+              <span class="b3-step-num">${st.num}</span>
+              <h4>${escapeHtml(st.title)}</h4>
+            </div>
+            <p class="rich-p">${st.text}</p>
+            ${st.tip ? `<div class="b3-tip-note">💡 ${escapeHtml(st.tip)}</div>` : ""}
+            ${renderVaultFigure(st.imgId, st.imgCap)}
+          </div>
+        `
+      )
+      .join("");
+
+    const simTabsHtml = scenarios
+      .map(
+        (sc) => `
+          <button type="button" class="b3-sim-tab ${sc.id === activeSc.id ? "active" : ""}" data-b3-sim="${escapeHtml(sc.id)}">
+            <span>${sc.icon}</span>
+            <span>${escapeHtml(sc.tabTitle)}</span>
+          </button>
+        `
+      )
+      .join("");
+
+    const simBodyHtml = activeSc
+      ? `
+        <div class="b3-sim-stage">
+          <div class="b3-sim-mock">
+            <div class="b3-sim-mock-bar">
+              <span class="b3-sim-dot"></span><span class="b3-sim-dot"></span><span class="b3-sim-dot"></span>
+              <span class="b3-sim-mock-title">${escapeHtml(activeSc.badge)}</span>
+            </div>
+            <div class="b3-sim-mock-body">
+              <div class="b3-sim-prompt-preview">
+                <div class="b3-sim-prompt-lbl">Поле ввода запроса (на русском языке):</div>
+                <div class="b3-sim-prompt-txt">${escapeHtml(activeSc.prompts[0] ? activeSc.prompts[0].text : "")}</div>
+                <div class="b3-sim-toolbar">
+                  <span class="b3-sim-chip-active">${activeSc.chipIcon} ${escapeHtml(activeSc.chipLabel)}</span>
+                  <span class="b3-sim-mode-pill">${escapeHtml(activeSc.modeLabel)}</span>
+                  <span class="b3-sim-send-pill">↑ Отправить</span>
+                </div>
+              </div>
+              <div class="b3-sim-extras">
+                ${(activeSc.extraControls || []).map((ex) => `<div class="b3-sim-extra-row">✓ ${escapeHtml(ex)}</div>`).join("")}
+              </div>
+            </div>
+          </div>
+
+          <div class="b3-sim-guide">
+            <div class="b3-sim-mode-explain"><strong>Как работает режим:</strong> ${escapeHtml(activeSc.modeHint)}</div>
+            <ol class="b3-sim-steps">
+              ${(activeSc.steps || []).map((s) => `<li>${s}</li>`).join("")}
+            </ol>
+            <div class="b3-tip-note">🔥 <strong>Лайфхак:</strong> ${escapeHtml(activeSc.proTip)}</div>
+          </div>
+
+          <div class="b3-prompt-block">
+            <div class="b3-prompt-head">Готовые вау-промпты для «${escapeHtml(activeSc.tabTitle)}» (нажмите, чтобы скопировать):</div>
+            <div class="b3-prompt-list">
+              ${(activeSc.prompts || [])
+                .map(
+                  (pr) => `
+                  <div class="b3-prompt-card">
+                    <div class="b3-prompt-top">
+                      <span class="b3-prompt-title">${escapeHtml(pr.label)}</span>
+                      <button type="button" class="btn btn-outline btn-sm" data-copy-prompt="${escapeHtml(pr.text)}">📋 Скопировать</button>
+                    </div>
+                    <p class="b3-prompt-text">${escapeHtml(pr.text)}</p>
+                  </div>
+                `
+                )
+                .join("")}
+            </div>
+          </div>
+        </div>
+      `
+      : "";
+
+    const galleryHtml = (U.gallery || [])
+      .map(
+        (g) => `
+          <div class="b3-gal-card">
+            <div class="b3-gal-meta">
+              <span class="stage-badge">${escapeHtml(g.badge)}</span>
+              <h4>${escapeHtml(g.title)}</h4>
+              <p class="rich-p">${escapeHtml(g.desc)}</p>
+            </div>
+            <div class="b3-gal-media">
+              ${renderVaultFigure(g.imgId, g.title)}
+              ${g.thumb2Id ? renderVaultFigure(g.thumb2Id, g.thumb2Cap || g.title) : ""}
+            </div>
+            <div class="b3-gal-prompt">
+              <div class="b3-prompt-top">
+                <span class="b3-prompt-title">Точный промпт из этого примера:</span>
+                <button type="button" class="btn btn-primary btn-sm" data-copy-prompt="${escapeHtml(g.prompt)}">📋 Скопировать промпт</button>
+              </div>
+              <p class="b3-prompt-text">${escapeHtml(g.prompt)}</p>
+            </div>
+          </div>
+        `
+      )
+      .join("");
+
+    const wfHtml = (U.workflowCards || [])
+      .map(
+        (w) => `
+          <div class="b3-wf-card">
+            <div class="b3-wf-icon" aria-hidden="true">${w.icon}</div>
+            <div>
+              <h4>${escapeHtml(w.title)}</h4>
+              <p class="rich-p">${w.text}</p>
+            </div>
+          </div>
+        `
+      )
+      .join("");
+
+    return `
+      ${ownerBar}
+      <article class="stage-card b3-unlocked-card">
+        <div class="stage-head">
+          <div>
+            <span class="stage-badge">${escapeHtml(U.badge)}</span>
+            <h2>${escapeHtml(U.title)}</h2>
+            <p class="stage-sub">${escapeHtml(U.subtitle)}</p>
+          </div>
+        </div>
+
+        <div class="stage-body">
+          <div class="b3-vpn-alert">
+            <div class="b3-vpn-alert-head">⚠️ ${escapeHtml(U.vpnNoticeTitle)}</div>
+            <p>${escapeHtml(U.vpnNoticeText)}</p>
+            <div class="b3-action-row">
+              <a class="btn btn-primary" href="${escapeHtml(U.platformUrl)}" target="_blank" rel="noopener noreferrer">🚀 Открыть платформу (с VPN) ↗</a>
+              <a class="btn btn-outline" href="${escapeHtml(U.outlookUrl)}" target="_blank" rel="noopener noreferrer">📧 Почта Outlook (код входа) ↗</a>
+              <button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Бесплатный VPN для РФ</button>
+            </div>
+          </div>
+
+          <section class="b3-section">
+            <h3 class="b3-sec-title">Этап 1 · Быстрый вход за 1 минуту (через Outlook, без пароля)</h3>
+            <div class="b3-steps-stack">${stepsHtml}</div>
+          </section>
+
+          <section class="b3-section">
+            <h3 class="b3-sec-title">Этап 2 · ${escapeHtml(U.simTitle)}</h3>
+            <p class="rich-p">${escapeHtml(U.simSubtitle)}</p>
+            <div class="b3-sim-shell">
+              <div class="b3-sim-tabs" role="tablist">${simTabsHtml}</div>
+              ${simBodyHtml}
+            </div>
+          </section>
+
+          <section class="b3-section">
+            <h3 class="b3-sec-title">Этап 3 · ${escapeHtml(U.galleryTitle)}</h3>
+            <p class="rich-p">${escapeHtml(U.gallerySubtitle)}</p>
+            <div class="b3-gallery-grid">${galleryHtml}</div>
+          </section>
+
+          <section class="b3-section">
+            <h3 class="b3-sec-title">Этап 4 · ${escapeHtml(U.workflowTitle)}</h3>
+            ${renderVaultFigure(U.workflowImgId, U.workflowImgCap)}
+            <div class="b3-workflow-grid">${wfHtml}</div>
+          </section>
+        </div>
+      </article>
+    `;
+  }
+
   function renderBonusesTab() {
     const core = state.core;
     const sub = state.bonusSub;
 
     let bodyHtml = "";
-    if (sub === "flow") {
+    if (sub === "secret" && core.secretBonus) {
+      bodyHtml = renderSecretBonusHtml(core);
+    } else if (sub === "flow") {
       bodyHtml = `
         <article class="stage-card">
           <div class="stage-head">
@@ -1209,16 +1517,22 @@
       `;
     }
 
+    const sb = core.secretBonus;
+    const sbBtnHtml = sb
+      ? `<button type="button" class="sub-tab-btn sub-tab-secret ${sub === "secret" ? "active" : ""}" data-bonus-sub="secret">${sb.tabIcon} ${escapeHtml(sb.tabLabel)} <span class="b3-tab-state">${isBonus3Open(core) ? "🔓" : "🔒"}</span></button>`
+      : "";
+
     $("#bonusesMount").innerHTML = `
       <div class="club-hero">
-        <h1>VPN, Бонус по видео и PDF-сборник</h1>
-        <p class="club-hero-sub">Все дополнительные материалы, включённые в ваш доступ, собраны здесь.</p>
+        <h1>VPN, Бонусы и PDF-сборник</h1>
+        <p class="club-hero-sub">Все дополнительные материалы и секретные бонусы, доступные в вашем кабинете.</p>
       </div>
 
       <div class="sub-tabs" role="tablist">
         <button type="button" class="sub-tab-btn ${sub === "vpn" ? "active" : ""}" data-bonus-sub="vpn">🛡️ Бесплатный VPN для РФ</button>
         <button type="button" class="sub-tab-btn ${sub === "flow" ? "active" : ""}" data-bonus-sub="flow">🎬 Бесплатные видео (Veo 3.1)</button>
         <button type="button" class="sub-tab-btn ${sub === "pdf" ? "active" : ""}" data-bonus-sub="pdf">📘 PDF 1000 промптов v2.0</button>
+        ${sbBtnHtml}
       </div>
 
       ${bodyHtml}
@@ -2248,6 +2562,29 @@
         return;
       }
 
+      const b3OwnerBtn = e.target.closest("[data-b3-owner-toggle]");
+      if (b3OwnerBtn && isOwnerKey(state.core)) {
+        state.bonus3OwnerPreview = b3OwnerBtn.dataset.b3OwnerToggle;
+        renderBonusesTab();
+        renderStartTab();
+        return;
+      }
+
+      const b3SimBtn = e.target.closest("[data-b3-sim]");
+      if (b3SimBtn) {
+        const y = window.scrollY;
+        state.bonus3SimId = b3SimBtn.dataset.b3Sim;
+        renderBonusesTab();
+        window.scrollTo(0, y);
+        return;
+      }
+
+      const copyPromptBtn = e.target.closest("[data-copy-prompt]");
+      if (copyPromptBtn) {
+        copyText(copyPromptBtn.dataset.copyPrompt, "Промпт скопирован — вставьте его на платформе!");
+        return;
+      }
+
       const copyPortalBtn = e.target.closest("[data-copy-portal-url]");
       if (copyPortalBtn) {
         copyText(getShareablePortalUrl(), "Ссылка с вашим ключом скопирована! Вставьте её в Chrome или Safari.");
@@ -2281,6 +2618,33 @@
       const zoomEl = e.target.closest("[data-zoom-src]");
       if (zoomEl) {
         openLightbox(zoomEl.dataset.zoomSrc, zoomEl.dataset.zoomCap || "");
+      }
+    });
+
+    document.addEventListener("submit", (e) => {
+      const sbForm = e.target.closest("#secretBonusForm");
+      if (!sbForm) return;
+      e.preventDefault();
+      const sb = state.core && state.core.secretBonus;
+      if (!sb) return;
+      const inp = $("#secretBonusInput", sbForm);
+      const errEl = $("#secretBonusError");
+      const raw = (inp ? inp.value : "").trim().toUpperCase().replace(/\s+/g, "");
+      const allowed = (sb.codes || []).map((c) => String(c).trim().toUpperCase().replace(/\s+/g, ""));
+      if (raw && allowed.includes(raw)) {
+        state.bonus3Unlocked = true;
+        state.bonus3OwnerPreview = null;
+        try {
+          localStorage.setItem(STORAGE_BONUS3, "1");
+        } catch {}
+        if (errEl) errEl.hidden = true;
+        renderBonusesTab();
+        renderStartTab();
+        showToast("🎉 Бонус №3 успешно активирован!");
+      } else if (errEl) {
+        errEl.textContent = (sb.locked && sb.locked.errorMsg) || "Неверный код активации.";
+        errEl.hidden = false;
+        if (inp) inp.focus();
       }
     });
 
