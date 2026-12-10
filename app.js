@@ -357,7 +357,7 @@
     if (state.mediaLoading || state.mediaLoaded || !state.masterCryptoKey) return;
     state.mediaLoading = true;
     try {
-      const resp = await fetch("vault-media.enc?v=8");
+      const resp = await fetch("vault-media.enc?v=9");
       if (!resp.ok) return;
       const decrypted = await decryptVaultBytes(state.masterCryptoKey, await resp.arrayBuffer());
       const plain = new Uint8Array(decrypted);
@@ -2533,16 +2533,59 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  let lightboxZoom = 1;
+
+  function applyLightboxZoom(nextZoom) {
+    const img = $("#lightboxImg");
+    const stage = $("#lightboxStage");
+    const pctBtn = $("#lightboxZoomReset");
+    if (!img || !stage) return;
+    lightboxZoom = Math.max(1, Math.min(3.5, Math.round(nextZoom * 100) / 100));
+    const isZoomed = lightboxZoom > 1.02;
+    stage.classList.toggle("is-zoomed", isZoomed);
+    if (!isZoomed) {
+      img.style.width = "";
+      img.style.maxWidth = "";
+      img.style.maxHeight = "";
+      stage.scrollTop = 0;
+      stage.scrollLeft = 0;
+    } else {
+      const baseW = Math.min(window.innerWidth * 0.96, Math.max(window.innerWidth * 0.92, img.naturalWidth || 900));
+      const targetW = Math.round(baseW * lightboxZoom);
+      img.style.width = `${targetW}px`;
+      img.style.maxWidth = "none";
+      img.style.maxHeight = "none";
+      requestAnimationFrame(() => {
+        stage.scrollLeft = Math.max(0, (stage.scrollWidth - stage.clientWidth) / 2);
+      });
+    }
+    if (pctBtn) {
+      pctBtn.textContent = isZoomed ? `${Math.round(lightboxZoom * 100)}%` : "По экрану";
+    }
+  }
+
   function openLightbox(src, caption = "") {
     if (!src) return;
-    $("#lightboxImg").src = src;
+    const img = $("#lightboxImg");
+    const lb = $("#lightbox");
+    img.src = src;
     $("#lightboxCaption").textContent = caption;
-    $("#lightbox").hidden = false;
+    applyLightboxZoom(1);
+    lb.hidden = false;
+    document.body.style.overflow = "hidden";
+    // On small mobile screens, auto-offer 1.8x zoom for very wide desktop screenshots so small text is instantly readable!
+    img.onload = () => {
+      if (window.innerWidth <= 560 && img.naturalWidth > img.naturalHeight * 1.25 && lightboxZoom === 1) {
+        applyLightboxZoom(1.85);
+      }
+    };
   }
 
   function closeLightbox() {
     $("#lightbox").hidden = true;
     $("#lightboxImg").src = "";
+    applyLightboxZoom(1);
+    document.body.style.overflow = "";
   }
 
   function logout() {
@@ -2609,6 +2652,22 @@
     });
 
     $("#lightboxClose").addEventListener("click", closeLightbox);
+    $("#lightboxZoomIn").addEventListener("click", () => {
+      applyLightboxZoom(lightboxZoom < 1.2 ? 1.8 : lightboxZoom + 0.65);
+    });
+    $("#lightboxZoomOut").addEventListener("click", () => {
+      applyLightboxZoom(lightboxZoom <= 1.6 ? 1 : lightboxZoom - 0.65);
+    });
+    $("#lightboxZoomReset").addEventListener("click", () => {
+      applyLightboxZoom(lightboxZoom > 1.05 ? 1 : 2.1);
+    });
+    $("#lightboxImg").addEventListener("click", (e) => {
+      e.stopPropagation();
+      applyLightboxZoom(lightboxZoom > 1.05 ? 1 : 2.1);
+    });
+    $("#lightboxStage").addEventListener("click", (e) => {
+      if (e.target === $("#lightboxStage")) closeLightbox();
+    });
     $("#lightbox").addEventListener("click", (e) => {
       if (e.target === $("#lightbox")) closeLightbox();
     });

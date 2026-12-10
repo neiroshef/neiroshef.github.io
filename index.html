@@ -7,7 +7,7 @@
   <title>Закрытый кабинет · Дмитрий НейроШеф</title>
   <link rel="icon" type="image/png" href="favicon.png?v=3" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3" />
-  <link rel="stylesheet" href="styles.css?v=18" />
+  <link rel="stylesheet" href="styles.css?v=19" />
 </head>
 <body>
   <!-- In-App Browser Detector Banner (Avito / Messengers WebView) -->
@@ -208,11 +208,23 @@
     </aside>
   </div>
 
-  <!-- Fullscreen Image Lightbox -->
-  <div class="lightbox" id="lightbox" hidden>
-    <button type="button" class="lightbox-close" id="lightboxClose" aria-label="Закрыть">&times;</button>
-    <img id="lightboxImg" src="" alt="Увеличенный скриншот" />
-    <div class="lightbox-caption" id="lightboxCaption"></div>
+  <!-- Fullscreen Zoomable Image Lightbox -->
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Просмотр скриншота">
+    <div class="lightbox-bar">
+      <div class="lightbox-zoom-controls">
+        <button type="button" class="lightbox-ctrl-btn" id="lightboxZoomOut" aria-label="Уменьшить">−</button>
+        <button type="button" class="lightbox-ctrl-btn lightbox-ctrl-pct" id="lightboxZoomReset" title="Сбросить масштаб">По экрану</button>
+        <button type="button" class="lightbox-ctrl-btn" id="lightboxZoomIn" aria-label="Приблизить">＋</button>
+      </div>
+      <button type="button" class="lightbox-close" id="lightboxClose" aria-label="Закрыть">&times;</button>
+    </div>
+    <div class="lightbox-stage" id="lightboxStage">
+      <img id="lightboxImg" src="" alt="Увеличенный скриншот" />
+    </div>
+    <div class="lightbox-foot">
+      <div class="lightbox-caption" id="lightboxCaption"></div>
+      <div class="lightbox-hint" id="lightboxHint">Нажмите на картинку или «＋», чтобы приблизить (можно прокручивать пальцем)</div>
+    </div>
   </div>
 
   <!-- Encrypted On-Demand Video Guide Modal -->
@@ -245,6 +257,6 @@
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=36"></script>
+  <script src="app.js?v=37"></script>
 </body>
 </html>
