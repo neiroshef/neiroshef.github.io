@@ -326,7 +326,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=31", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=32", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -359,6 +359,11 @@
     mob: "vault-media-mob.enc?v=1",
     extra: "vault-media-extra.enc?v=2",
   };
+  const MEDIA_PACK_EST_BYTES = {
+    pc: 1592000,
+    mob: 1498000,
+    extra: 1624000,
+  };
 
   function packForImageId(id) {
     if (!id) return "extra";
@@ -374,38 +379,46 @@
       const wrap = img.closest(".vault-img-wrap");
       if (!wrap) return;
       wrap.classList.toggle("load-failed", isError);
-      const ph = $(".img-placeholder", wrap);
-      if (!ph) return;
+      const oldRetry = $(".vault-img-retry", wrap);
       if (isError) {
-        ph.innerHTML = '<span>Не удалось загрузить скриншоты</span><button type="button" class="btn btn-outline btn-xs" data-retry-media>🔄 Повторить</button>';
+        wrap.removeAttribute("data-load-label");
+        if (!oldRetry) {
+          const box = document.createElement("div");
+          box.className = "vault-img-retry";
+          box.innerHTML = '<span>Не удалось загрузить скриншоты</span><button type="button" class="btn btn-outline btn-xs" data-retry-media>🔄 Повторить</button>';
+          wrap.appendChild(box);
+        }
       } else {
-        ph.textContent = text;
+        if (oldRetry) oldRetry.remove();
+        wrap.setAttribute("data-load-label", text);
       }
     });
   }
 
-  async function fetchArrayBufferWithProgress(url, onPct, timeoutMs = 60000) {
+  async function fetchArrayBufferWithProgress(url, onPct, timeoutMs = 60000, fallbackBytes = 1550000) {
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
     try {
       const resp = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const total = parseInt(resp.headers.get("Content-Length") || "0", 10);
-      if (!resp.body || !resp.body.getReader || !total) {
+      const cl = parseInt(resp.headers.get("Content-Length") || "0", 10);
+      const total = cl > 10000 ? cl : fallbackBytes;
+      if (!resp.body || !resp.body.getReader) {
         return await resp.arrayBuffer();
       }
       const reader = resp.body.getReader();
       const chunks = [];
       let received = 0;
       let lastPct = -1;
+      if (onPct) onPct(1);
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
         if (value) {
           chunks.push(value);
           received += value.byteLength;
-          const pct = Math.min(99, Math.round((received / total) * 100));
-          if (pct - lastPct >= 8 || pct === 99) {
+          const pct = Math.min(99, Math.max(1, Math.round((received / total) * 100)));
+          if (pct - lastPct >= 4 || pct === 99) {
             lastPct = pct;
             if (onPct) onPct(pct);
           }
@@ -428,6 +441,7 @@
     const st = state.mediaPacks[packName];
     if (st === "loading" || st === "loaded") return st === "loaded";
     state.mediaPacks[packName] = "loading";
+    updatePackPlaceholders(packName, "Загрузка скриншотов... 1%");
     const urlBase = MEDIA_PACK_URLS[packName];
     const delays = [0, 1500, 3500];
     try {
@@ -439,7 +453,8 @@
           arrBuf = await fetchArrayBufferWithProgress(
             fetchUrl,
             (pct) => updatePackPlaceholders(packName, `Загрузка скриншотов... ${pct}%`),
-            60000
+            60000,
+            MEDIA_PACK_EST_BYTES[packName] || 1550000
           );
           if (arrBuf && arrBuf.byteLength > 32) break;
         } catch (err) {
@@ -498,6 +513,9 @@
           const wrap = img.closest(".vault-img-wrap");
           if (wrap) {
             wrap.classList.remove("loading", "load-failed");
+            wrap.removeAttribute("data-load-label");
+            const oldRetry = $(".vault-img-retry", wrap);
+            if (oldRetry) oldRetry.remove();
             wrap.dataset.zoomSrc = url;
           }
         }
@@ -859,9 +877,9 @@
             <button type="button" class="btn btn-primary btn-sm" data-jump-tab="prompts">Открыть базу &rarr;</button>
           </div>
           <div class="next-mini-card">
-            <strong>🎬 Бонус: бесплатные видео</strong>
-            <p>Пошаговый гайд по генерации видео и фото на топовых моделях из России.</p>
-            <button type="button" class="btn btn-outline btn-sm" data-jump-tab="bonuses" data-jump-sub="flow">Бонусная платформа (фото + видео) &rarr;</button>
+            <strong>🍌 Бонусная платформа</strong>
+            <p>Безлимитные фото и ретушь + ролики со звуком с простым обходом из РФ.</p>
+            <button type="button" class="btn btn-outline btn-sm" data-jump-tab="bonuses" data-jump-sub="flow">Открыть гайд &rarr;</button>
           </div>
           <div class="next-mini-card">
             <strong>📘 PDF-сборник v2.0</strong>
@@ -952,6 +970,8 @@
         ${
           c.btnLabel && c.jumpTab
             ? `<button type="button" class="ig-card-link" data-jump-tab="${escapeHtml(c.jumpTab)}"${c.jumpSub ? ` data-jump-sub="${escapeHtml(c.jumpSub)}"` : ""}>${escapeHtml(c.btnLabel)}</button>`
+            : c.btnLabel && c.scrollTo
+            ? `<button type="button" class="ig-card-link" data-scroll-to="${escapeHtml(c.scrollTo)}">${escapeHtml(c.btnLabel)}</button>`
             : ""
         }
       </div>`
@@ -2976,10 +2996,18 @@
         });
         $$(".vault-img-wrap.load-failed").forEach((w) => {
           w.classList.remove("load-failed");
-          const ph = $(".img-placeholder", w);
-          if (ph) ph.textContent = "Загрузка скриншотов...";
+          const oldRetry = $(".vault-img-retry", w);
+          if (oldRetry) oldRetry.remove();
+          w.setAttribute("data-load-label", "Загрузка скриншотов...");
         });
         hydrateVaultImages();
+        return;
+      }
+
+      const scrollToBtn = e.target.closest("[data-scroll-to]");
+      if (scrollToBtn) {
+        const tgt = $(scrollToBtn.dataset.scrollTo);
+        if (tgt) tgt.scrollIntoView({ behavior: "smooth", block: "start" });
         return;
       }
 
