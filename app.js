@@ -326,7 +326,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=29", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=30", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -357,7 +357,7 @@
   const MEDIA_PACK_URLS = {
     pc: "vault-media-pc.enc?v=1",
     mob: "vault-media-mob.enc?v=1",
-    extra: "vault-media-extra.enc?v=1",
+    extra: "vault-media-extra.enc?v=2",
   };
 
   function packForImageId(id) {
@@ -850,7 +850,7 @@
       <div class="stage3-next-box">
         <div class="stage3-next-head">
           <h3>🎁 Ваши бонусы уже открыты в этом кабинете</h3>
-          <p>Не нужно придумывать запросы с нуля — выберите готовые промпты или перейдите к видео-бонусу:</p>
+          <p>Не нужно придумывать запросы с нуля — выберите готовые промпты или загляните на бонусную платформу для фото и видео:</p>
         </div>
         <div class="stage3-next-grid">
           <div class="next-mini-card">
@@ -861,7 +861,7 @@
           <div class="next-mini-card">
             <strong>🎬 Бонус: бесплатные видео</strong>
             <p>Пошаговый гайд по генерации видео и фото на топовых моделях из России.</p>
-            <button type="button" class="btn btn-outline btn-sm" data-jump-tab="bonuses" data-jump-sub="flow">Открыть видео-бонус &rarr;</button>
+            <button type="button" class="btn btn-outline btn-sm" data-jump-tab="bonuses" data-jump-sub="flow">Бонусная платформа (фото + видео) &rarr;</button>
           </div>
           <div class="next-mini-card">
             <strong>📘 PDF-сборник v2.0</strong>
@@ -1921,7 +1921,7 @@
             <div class="b3-vpn-alert-head">🚀 Быстрый запуск из РФ</div>
             <p>${escapeHtml(F.outlookReminder)}</p>
             <div class="b3-action-row">
-              <a class="btn btn-primary" href="${escapeHtml(F.platformUrl)}" target="_blank" rel="noopener noreferrer">🎬 Открыть видео-студию ↗</a>
+              <a class="btn btn-primary" href="${escapeHtml(F.platformUrl)}" target="_blank" rel="noopener noreferrer">🍌 Открыть бонусную платформу ↗</a>
               <a class="btn btn-outline" href="${escapeHtml(F.dnsUrl)}" target="_blank" rel="noopener noreferrer">🌐 Бесплатный AI-DNS ↗</a>
               <button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Бесплатный VPN для РФ</button>
             </div>
