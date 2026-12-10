@@ -30,6 +30,7 @@
     bonus3Unlocked: loadString(STORAGE_BONUS3, "") === "1",
     bonus3OwnerPreview: null, // null | "locked" | "unlocked"
     bonus3SimId: "",
+    flowBypassDev: "",
     device: detectDefaultDevice(),
     readMode: loadReadMode(), // "list" | "wizard"
     stageStepIdx: { "stage-1": 0, "stage-2": 0, "stage-3": 0 },
@@ -322,7 +323,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=22", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=23", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -354,7 +355,7 @@
     if (state.mediaLoading || state.mediaLoaded || !state.masterCryptoKey) return;
     state.mediaLoading = true;
     try {
-      const resp = await fetch("vault-media.enc?v=4");
+      const resp = await fetch("vault-media.enc?v=5");
       if (!resp.ok) return;
       const decrypted = await decryptVaultBytes(state.masterCryptoKey, await resp.arrayBuffer());
       const plain = new Uint8Array(decrypted);
@@ -1463,6 +1464,257 @@
     `;
   }
 
+  function renderFlowBonusHtml(core) {
+    const F = core.flow;
+    if (!F || !F.bypassSection) {
+      return `
+        <article class="stage-card">
+          <div class="stage-head">
+            <div>
+              <span class="stage-badge">Бонус №1 · Видео и фото</span>
+              <h2>${escapeHtml((F && F.title) || "Бонус")}</h2>
+            </div>
+          </div>
+          <div class="stage-body">
+            ${F && F.blocks ? renderBlocksHTML(F.blocks, "flow") : ""}
+          </div>
+        </article>
+      `;
+    }
+
+    const devices = F.bypassSection.devices || [];
+    const defaultDev = state.flowBypassDev || (devices.some((d) => d.id === state.device) ? state.device : "pc");
+    const activeDev = devices.find((d) => d.id === defaultDev) || devices[0];
+
+    const hlHtml = (F.highlights || [])
+      .map(
+        (h) => `
+          <div class="b3-hl-item">
+            <div class="b3-hl-icon" aria-hidden="true">${h.icon}</div>
+            <div>
+              <div class="b3-hl-title">${escapeHtml(h.title)}</div>
+              <div class="b3-hl-desc">${escapeHtml(h.desc)}</div>
+            </div>
+          </div>
+        `
+      )
+      .join("");
+
+    const devTabsHtml = devices
+      .map(
+        (d) => `
+          <button type="button" class="fl-dev-tab ${d.id === activeDev.id ? "active" : ""}" data-flow-dev="${escapeHtml(d.id)}">
+            <span>${d.icon}</span>
+            <span>${escapeHtml(d.label)}</span>
+            ${d.recommended ? '<span class="fl-rec-dot">Удобнее</span>' : ""}
+          </button>
+        `
+      )
+      .join("");
+
+    const devMethodsHtml = activeDev
+      ? `
+        <div class="fl-dev-panel">
+          <p class="fl-dev-summary">${escapeHtml(activeDev.summary)}</p>
+          <div class="fl-methods-grid">
+            ${(activeDev.methods || [])
+              .map(
+                (m) => `
+                  <div class="fl-method-card">
+                    <span class="fl-method-badge">${escapeHtml(m.badge)}</span>
+                    <h4>${escapeHtml(m.title)}</h4>
+                    <ol class="b3-sim-steps">
+                      ${(m.steps || []).map((s) => `<li>${s}</li>`).join("")}
+                    </ol>
+                    ${m.tip ? `<div class="b3-tip-note">💡 ${escapeHtml(m.tip)}</div>` : ""}
+                  </div>
+                `
+              )
+              .join("")}
+          </div>
+          ${activeDev.fallback ? `<div class="fl-fallback-note"><strong>Если ошибка всё равно осталась:</strong> ${escapeHtml(activeDev.fallback)}</div>` : ""}
+        </div>
+      `
+      : "";
+
+    const launchStepsHtml = (F.launchSteps || [])
+      .map(
+        (st) => `
+          <div class="b3-step-card">
+            <div class="b3-step-head">
+              <span class="b3-step-num">${st.num}</span>
+              <h4>${escapeHtml(st.title)}</h4>
+            </div>
+            <p class="rich-p">${st.text}</p>
+            <div class="${st.img2Id ? "b3-gal-media" : ""}">
+              ${renderVaultFigure(st.imgId, st.imgCap)}
+              ${st.img2Id ? renderVaultFigure(st.img2Id, st.img2Cap) : ""}
+            </div>
+          </div>
+        `
+      )
+      .join("");
+
+    const CG = F.creditGuide || {};
+    const creditCardsHtml = (CG.cards || [])
+      .map(
+        (c) => `
+          <div class="fl-credit-card">
+            <div class="fl-credit-top">
+              <span class="fl-credit-icon" aria-hidden="true">${c.icon}</span>
+              <span class="fl-cost-pill fl-cost-${escapeHtml(c.costKind || "tip")}">${escapeHtml(c.costTag)}</span>
+            </div>
+            <h4>${escapeHtml(c.title)}</h4>
+            <p class="rich-p">${escapeHtml(c.desc)}</p>
+          </div>
+        `
+      )
+      .join("");
+
+    const creditRowsHtml = (CG.tableRows || [])
+      .map(
+        (r) => `
+          <tr>
+            <td data-label="Режим"><strong>${escapeHtml(r.mode)}</strong></td>
+            <td data-label="Настройки"><code>${escapeHtml(r.settings)}</code></td>
+            <td data-label="Расход"><span class="fl-tbl-cost ${escapeHtml(r.costClass || "")}">${escapeHtml(r.cost)}</span></td>
+            <td data-label="Когда выбирать">${escapeHtml(r.when)}</td>
+          </tr>
+        `
+      )
+      .join("");
+
+    const NB = F.nb3Gallery || {};
+    const nbCardsHtml = (NB.items || [])
+      .map(
+        (item) => `
+          <div class="fl-portrait-card">
+            <div class="fl-portrait-media">
+              ${renderVaultFigure(item.imgId, item.title)}
+            </div>
+            <div class="fl-portrait-body">
+              <span class="stage-badge">${escapeHtml(item.badge)}</span>
+              <h4>${escapeHtml(item.title)}</h4>
+              <p class="rich-p">${escapeHtml(item.desc)}</p>
+              <div class="fl-settings-pill">⚙️ ${escapeHtml(item.settings)}</div>
+              <div class="b3-gal-prompt">
+                <div class="b3-prompt-top">
+                  <span class="b3-prompt-title">Готовый промпт:</span>
+                  <button type="button" class="btn btn-primary btn-sm" data-copy-prompt="${escapeHtml(item.prompt)}">📋 Скопировать</button>
+                </div>
+                <p class="b3-prompt-text">${escapeHtml(item.prompt)}</p>
+              </div>
+            </div>
+          </div>
+        `
+      )
+      .join("");
+
+    const OM = F.omniGallery || {};
+    const omniCardsHtml = (OM.items || [])
+      .map(
+        (item) => `
+          <div class="fl-video-card">
+            <div class="fl-video-meta">
+              <span class="stage-badge">${escapeHtml(item.badge)}</span>
+              <h4>${escapeHtml(item.title)}</h4>
+              <p class="rich-p">${escapeHtml(item.desc)}</p>
+              <div class="fl-video-badges">
+                <span class="fl-settings-pill">🎬 ${escapeHtml(item.settings)}</span>
+                ${item.costNote ? `<span class="fl-cost-pill fl-cost-best">💡 ${escapeHtml(item.costNote)}</span>` : ""}
+              </div>
+            </div>
+            <div class="fl-video-frame">
+              ${renderVaultFigure(item.imgId, item.title)}
+            </div>
+            <div class="b3-gal-prompt">
+              <div class="b3-prompt-top">
+                <span class="b3-prompt-title">Готовый промпт для видео (со звуком):</span>
+                <button type="button" class="btn btn-primary btn-sm" data-copy-prompt="${escapeHtml(item.prompt)}">📋 Скопировать промпт</button>
+              </div>
+              <p class="b3-prompt-text">${escapeHtml(item.prompt)}</p>
+            </div>
+          </div>
+        `
+      )
+      .join("");
+
+    return `
+      <article class="stage-card fl-bonus-card">
+        <div class="stage-head">
+          <div>
+            <span class="stage-badge">${escapeHtml(F.badge)}</span>
+            <h2>${escapeHtml(F.title)}</h2>
+            <p class="stage-sub">${escapeHtml(F.subtitle)}</p>
+          </div>
+        </div>
+
+        <div class="stage-body">
+          <div class="b3-hl-grid fl-hl-grid">${hlHtml}</div>
+
+          <div class="b3-vpn-alert b3-launch-box">
+            <div class="b3-vpn-alert-head">🚀 Быстрый запуск из РФ</div>
+            <p>${escapeHtml(F.outlookReminder)}</p>
+            <div class="b3-action-row">
+              <a class="btn btn-primary" href="${escapeHtml(F.platformUrl)}" target="_blank" rel="noopener noreferrer">🎬 Открыть видео-студию ↗</a>
+              <a class="btn btn-outline" href="${escapeHtml(F.dnsUrl)}" target="_blank" rel="noopener noreferrer">🌐 Бесплатный AI-DNS ↗</a>
+              <button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Бесплатный VPN для РФ</button>
+            </div>
+          </div>
+
+          <section class="b3-section" id="flow-bypass">
+            <h3 class="b3-sec-title">Шаг 1 · ${escapeHtml(F.bypassSection.title)}</h3>
+            <p class="rich-p">${escapeHtml(F.bypassSection.subtitle)}</p>
+            <div class="fl-why-box">ℹ️ ${escapeHtml(F.bypassSection.whyNote)}</div>
+            <div class="fl-dev-tabs" role="tablist">${devTabsHtml}</div>
+            ${devMethodsHtml}
+          </section>
+
+          <section class="b3-section" id="flow-start">
+            <h3 class="b3-sec-title">Шаг 2 · Вход и включение панели моделей (за 1 минуту)</h3>
+            <div class="b3-steps-stack">${launchStepsHtml}</div>
+          </section>
+
+          <section class="b3-section" id="flow-credits">
+            <span class="stage-badge" style="margin-bottom:8px;display:inline-flex">${escapeHtml(CG.badge)}</span>
+            <h3 class="b3-sec-title" style="margin-top:0">${escapeHtml(CG.title)}</h3>
+            <p class="rich-p">${escapeHtml(CG.subtitle)}</p>
+            <div class="fl-credit-grid">${creditCardsHtml}</div>
+            <div class="fl-table-wrap">
+              <table class="fl-credit-table">
+                <thead>
+                  <tr>
+                    <th>Режим и модель</th>
+                    <th>Рекомендуемые настройки</th>
+                    <th>Расход бонусов</th>
+                    <th>Когда выбирать</th>
+                  </tr>
+                </thead>
+                <tbody>${creditRowsHtml}</tbody>
+              </table>
+            </div>
+            ${CG.balanceImgId ? renderVaultFigure(CG.balanceImgId, CG.balanceImgCap) : ""}
+            ${CG.proTip ? `<div class="b3-tip-note" style="margin-top:12px">🔥 <strong>Главный секрет экономии:</strong> ${escapeHtml(CG.proTip)}</div>` : ""}
+          </section>
+
+          <section class="b3-section" id="flow-portraits">
+            <span class="stage-badge" style="margin-bottom:8px;display:inline-flex">${escapeHtml(NB.badge)}</span>
+            <h3 class="b3-sec-title" style="margin-top:0">${escapeHtml(NB.title)}</h3>
+            <p class="rich-p">${escapeHtml(NB.subtitle)}</p>
+            <div class="fl-portrait-grid">${nbCardsHtml}</div>
+          </section>
+
+          <section class="b3-section" id="flow-videos">
+            <span class="stage-badge" style="margin-bottom:8px;display:inline-flex">${escapeHtml(OM.badge)}</span>
+            <h3 class="b3-sec-title" style="margin-top:0">${escapeHtml(OM.title)}</h3>
+            <p class="rich-p">${escapeHtml(OM.subtitle)}</p>
+            <div class="fl-video-stack">${omniCardsHtml}</div>
+          </section>
+        </div>
+      </article>
+    `;
+  }
+
   function renderBonusesTab() {
     const core = state.core;
     const sub = state.bonusSub;
@@ -1471,20 +1723,7 @@
     if (sub === "secret" && core.secretBonus) {
       bodyHtml = renderSecretBonusHtml(core);
     } else if (sub === "flow") {
-      bodyHtml = `
-        <article class="stage-card">
-          <div class="stage-head">
-            <div>
-              <span class="stage-badge">Бонус №1 · Видео и фото</span>
-              <h2>${escapeHtml(core.flow.title)}</h2>
-              <p class="stage-sub">Рекомендуем проходить с ПК в режиме Инкогнито с включённым VPN или DNS.</p>
-            </div>
-          </div>
-          <div class="stage-body">
-            ${renderBlocksHTML(core.flow.blocks, "flow")}
-          </div>
-        </article>
-      `;
+      bodyHtml = renderFlowBonusHtml(core);
     } else if (sub === "vpn") {
       bodyHtml = `
         <article class="stage-card">
@@ -1529,7 +1768,7 @@
 
       <div class="sub-tabs" role="tablist">
         <button type="button" class="sub-tab-btn ${sub === "vpn" ? "active" : ""}" data-bonus-sub="vpn">🛡️ Бесплатный VPN для РФ</button>
-        <button type="button" class="sub-tab-btn ${sub === "flow" ? "active" : ""}" data-bonus-sub="flow">🎬 ${escapeHtml((core.flow && core.flow.tabLabel) || "Видео и фото")}</button>
+        <button type="button" class="sub-tab-btn ${sub === "flow" ? "active" : ""}" data-bonus-sub="flow">${escapeHtml((core.flow && core.flow.tabLabel) || "🎬 Видео и фото")}</button>
         <button type="button" class="sub-tab-btn ${sub === "pdf" ? "active" : ""}" data-bonus-sub="pdf">📘 PDF 1000 промптов v2.0</button>
         ${sbBtnHtml}
       </div>
@@ -2580,6 +2819,15 @@
       if (b3SimBtn) {
         const y = window.scrollY;
         state.bonus3SimId = b3SimBtn.dataset.b3Sim;
+        renderBonusesTab();
+        window.scrollTo(0, y);
+        return;
+      }
+
+      const flDevBtn = e.target.closest("[data-flow-dev]");
+      if (flDevBtn) {
+        const y = window.scrollY;
+        state.flowBypassDev = flDevBtn.dataset.flowDev;
         renderBonusesTab();
         window.scrollTo(0, y);
         return;
