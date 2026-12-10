@@ -23,6 +23,7 @@
     masterCryptoKey: null,
     core: null,
     mediaUrls: new Map(),
+    mediaPacks: { pc: "idle", mob: "idle", extra: "idle" },
     mediaLoading: false,
     mediaLoaded: false,
     tab: "start",
@@ -353,38 +354,104 @@
     }
   }
 
-  async function loadVaultMediaInBackground() {
-    if (state.mediaLoading || state.mediaLoaded || !state.masterCryptoKey) return;
-    state.mediaLoading = true;
-    const urlBase = "vault-media.enc?v=13";
-    const delays = [0, 1500, 3200];
+  const MEDIA_PACK_URLS = {
+    pc: "vault-media-pc.enc?v=1",
+    mob: "vault-media-mob.enc?v=1",
+    extra: "vault-media-extra.enc?v=1",
+  };
+
+  function packForImageId(id) {
+    if (!id) return "extra";
+    if (id.startsWith("mob_")) return "mob";
+    if (/^img_0(?:[0-2]\d|3\d)$/.test(id)) return "pc";
+    return "extra";
+  }
+
+  function updatePackPlaceholders(packName, text, isError = false) {
+    $$("img[data-vault-img]").forEach((img) => {
+      if (state.mediaUrls.has(img.dataset.vaultImg)) return;
+      if (packForImageId(img.dataset.vaultImg) !== packName) return;
+      const wrap = img.closest(".vault-img-wrap");
+      if (!wrap) return;
+      wrap.classList.toggle("load-failed", isError);
+      const ph = $(".img-placeholder", wrap);
+      if (!ph) return;
+      if (isError) {
+        ph.innerHTML = '<span>Не удалось загрузить скриншоты</span><button type="button" class="btn btn-outline btn-xs" data-retry-media>🔄 Повторить</button>';
+      } else {
+        ph.textContent = text;
+      }
+    });
+  }
+
+  async function fetchArrayBufferWithProgress(url, onPct, timeoutMs = 60000) {
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const resp = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const total = parseInt(resp.headers.get("Content-Length") || "0", 10);
+      if (!resp.body || !resp.body.getReader || !total) {
+        return await resp.arrayBuffer();
+      }
+      const reader = resp.body.getReader();
+      const chunks = [];
+      let received = 0;
+      let lastPct = -1;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          chunks.push(value);
+          received += value.byteLength;
+          const pct = Math.min(99, Math.round((received / total) * 100));
+          if (pct - lastPct >= 8 || pct === 99) {
+            lastPct = pct;
+            if (onPct) onPct(pct);
+          }
+        }
+      }
+      const out = new Uint8Array(received);
+      let off = 0;
+      for (const c of chunks) {
+        out.set(c, off);
+        off += c.byteLength;
+      }
+      return out.buffer;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async function loadMediaPack(packName) {
+    if (!state.masterCryptoKey || !MEDIA_PACK_URLS[packName]) return false;
+    const st = state.mediaPacks[packName];
+    if (st === "loading" || st === "loaded") return st === "loaded";
+    state.mediaPacks[packName] = "loading";
+    const urlBase = MEDIA_PACK_URLS[packName];
+    const delays = [0, 1500, 3500];
     try {
       let arrBuf = null;
       for (let attempt = 0; attempt < delays.length; attempt++) {
         if (delays[attempt] > 0) await new Promise((r) => setTimeout(r, delays[attempt]));
-        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-        const timer = ctrl ? setTimeout(() => ctrl.abort(), 25000) : null;
         try {
           const fetchUrl = attempt === 0 ? urlBase : `${urlBase}&r=${attempt}_${Date.now()}`;
-          const resp = await fetch(fetchUrl, ctrl ? { signal: ctrl.signal } : undefined);
-          if (resp.ok) {
-            arrBuf = await resp.arrayBuffer();
-            if (arrBuf && arrBuf.byteLength > 32) break;
-          }
+          arrBuf = await fetchArrayBufferWithProgress(
+            fetchUrl,
+            (pct) => updatePackPlaceholders(packName, `Загрузка скриншотов... ${pct}%`),
+            60000
+          );
+          if (arrBuf && arrBuf.byteLength > 32) break;
         } catch (err) {
-          console.warn(`Media fetch attempt ${attempt + 1} failed:`, err);
-        } finally {
-          if (timer) clearTimeout(timer);
+          console.warn(`Media pack "${packName}" attempt ${attempt + 1} failed:`, err);
         }
       }
       if (!arrBuf) {
-        $$(".vault-img-wrap.loading").forEach((w) => {
-          w.classList.add("load-failed");
-          const ph = $(".img-placeholder", w);
-          if (ph) ph.innerHTML = '<span>Не удалось загрузить скриншоты</span><button type="button" class="btn btn-outline btn-xs" data-retry-media>🔄 Повторить</button>';
-        });
-        return;
+        state.mediaPacks[packName] = "error";
+        updatePackPlaceholders(packName, "", true);
+        return false;
       }
+      updatePackPlaceholders(packName, "Расшифровка...");
       const decrypted = await decryptVaultBytes(state.masterCryptoKey, arrBuf);
       const plain = new Uint8Array(decrypted);
       const view = new DataView(plain.buffer, plain.byteOffset, 4);
@@ -397,31 +464,49 @@
         const blobUrl = URL.createObjectURL(new Blob([slice], { type: "image/webp" }));
         state.mediaUrls.set(item.id, blobUrl);
       }
+      state.mediaPacks[packName] = "loaded";
       state.mediaLoaded = true;
-      $$(".vault-img-wrap.load-failed").forEach((w) => w.classList.remove("load-failed"));
       hydrateVaultImages();
+      return true;
     } catch (e) {
-      console.error("Media decrypt error:", e);
-    } finally {
-      state.mediaLoading = false;
+      console.error(`Media pack "${packName}" decrypt error:`, e);
+      state.mediaPacks[packName] = "error";
+      updatePackPlaceholders(packName, "", true);
+      return false;
+    }
+  }
+
+  async function loadVaultMediaInBackground() {
+    if (!state.masterCryptoKey) return;
+    const primary = state.device === "pc" ? "pc" : "mob";
+    await loadMediaPack(primary);
+    // Quietly preload bonuses/VPN/Flow pack after primary screenshots are already visible
+    if (state.masterCryptoKey && state.mediaPacks.extra === "idle") {
+      loadMediaPack("extra");
     }
   }
 
   function hydrateVaultImages(root = document) {
-    if (!state.mediaUrls.size) return;
+    const neededPacks = new Set();
     $$("img[data-vault-img]", root).forEach((img) => {
       const id = img.dataset.vaultImg;
       const url = state.mediaUrls.get(id);
-      if (url && img.getAttribute("src") !== url) {
-        img.src = url;
-        img.classList.add("loaded");
-        const wrap = img.closest(".vault-img-wrap");
-        if (wrap) {
-          wrap.classList.remove("loading");
-          wrap.dataset.zoomSrc = url;
+      if (url) {
+        if (img.getAttribute("src") !== url) {
+          img.src = url;
+          img.classList.add("loaded");
+          const wrap = img.closest(".vault-img-wrap");
+          if (wrap) {
+            wrap.classList.remove("loading", "load-failed");
+            wrap.dataset.zoomSrc = url;
+          }
         }
+      } else {
+        const pk = packForImageId(id);
+        if (state.mediaPacks[pk] === "idle") neededPacks.add(pk);
       }
     });
+    neededPacks.forEach((pk) => loadMediaPack(pk));
   }
 
   function showGateError(msg) {
@@ -2731,6 +2816,7 @@
       URL.revokeObjectURL(url);
     }
     state.mediaUrls.clear();
+    state.mediaPacks = { pc: "idle", mob: "idle", extra: "idle" };
     state.mediaLoaded = false;
     state.mediaLoading = false;
     state.assistantOpen = false;
@@ -2885,12 +2971,15 @@
 
       const retryMediaBtn = e.target.closest("[data-retry-media]");
       if (retryMediaBtn) {
+        Object.keys(state.mediaPacks).forEach((k) => {
+          if (state.mediaPacks[k] === "error") state.mediaPacks[k] = "idle";
+        });
         $$(".vault-img-wrap.load-failed").forEach((w) => {
           w.classList.remove("load-failed");
           const ph = $(".img-placeholder", w);
-          if (ph) ph.textContent = "Расшифровка скриншота...";
+          if (ph) ph.textContent = "Загрузка скриншотов...";
         });
-        loadVaultMediaInBackground();
+        hydrateVaultImages();
         return;
       }
 
