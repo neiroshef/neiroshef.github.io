@@ -356,7 +356,7 @@
   async function loadVaultMediaInBackground() {
     if (state.mediaLoading || state.mediaLoaded || !state.masterCryptoKey) return;
     state.mediaLoading = true;
-    const urlBase = "vault-media.enc?v=12";
+    const urlBase = "vault-media.enc?v=13";
     const delays = [0, 1500, 3200];
     try {
       let arrBuf = null;
