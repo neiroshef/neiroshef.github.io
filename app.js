@@ -322,7 +322,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=21", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=22", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -1529,7 +1529,7 @@
 
       <div class="sub-tabs" role="tablist">
         <button type="button" class="sub-tab-btn ${sub === "vpn" ? "active" : ""}" data-bonus-sub="vpn">🛡️ Бесплатный VPN для РФ</button>
-        <button type="button" class="sub-tab-btn ${sub === "flow" ? "active" : ""}" data-bonus-sub="flow">🎬 Бесплатные видео (Veo 3.1)</button>
+        <button type="button" class="sub-tab-btn ${sub === "flow" ? "active" : ""}" data-bonus-sub="flow">🎬 ${escapeHtml((core.flow && core.flow.tabLabel) || "Видео и фото")}</button>
         <button type="button" class="sub-tab-btn ${sub === "pdf" ? "active" : ""}" data-bonus-sub="pdf">📘 PDF 1000 промптов v2.0</button>
         ${sbBtnHtml}
       </div>
