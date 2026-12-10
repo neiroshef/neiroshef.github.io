@@ -31,6 +31,8 @@
     bonus3OwnerPreview: null, // null | "locked" | "unlocked"
     bonus3SimId: "",
     flowBypassDev: "",
+    flowDemoUrls: {},
+    flowDemoLoading: {},
     device: detectDefaultDevice(),
     readMode: loadReadMode(), // "list" | "wizard"
     stageStepIdx: { "stage-1": 0, "stage-2": 0, "stage-3": 0 },
@@ -323,7 +325,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=23", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=24", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -355,7 +357,7 @@
     if (state.mediaLoading || state.mediaLoaded || !state.masterCryptoKey) return;
     state.mediaLoading = true;
     try {
-      const resp = await fetch("vault-media.enc?v=5");
+      const resp = await fetch("vault-media.enc?v=6");
       if (!resp.ok) return;
       const decrypted = await decryptVaultBytes(state.masterCryptoKey, await resp.arrayBuffer());
       const plain = new Uint8Array(decrypted);
@@ -1613,7 +1615,25 @@
     const OM = F.omniGallery || {};
     const omniCardsHtml = (OM.items || [])
       .map(
-        (item) => `
+        (item) => {
+          const demoId = item.id || "";
+          const readyUrl = demoId && state.flowDemoUrls[demoId];
+          const isLoading = demoId && state.flowDemoLoading[demoId];
+          const mediaHtml = item.videoFile
+            ? readyUrl
+              ? `<div class="fl-video-player-box is-playing" data-flow-demo-box="${escapeHtml(demoId)}">
+                   <video class="fl-video-el" src="${escapeHtml(readyUrl)}" controls autoplay playsinline loop></video>
+                 </div>`
+              : `<div class="fl-video-player-box" data-flow-demo-box="${escapeHtml(demoId)}">
+                   <img class="fl-video-poster vault-img" data-vault-img="${escapeHtml(item.imgId)}" alt="${escapeHtml(item.title)}" decoding="async" />
+                   <button type="button" class="fl-video-play-overlay" data-play-flow-demo="${escapeHtml(demoId)}" data-video-file="${escapeHtml(item.videoFile)}" ${isLoading ? "disabled" : ""}>
+                     <span class="fl-play-circle" aria-hidden="true">${isLoading ? "⏳" : "▶"}</span>
+                     <span class="fl-play-label">${isLoading ? "Расшифровываем видео..." : "Смотреть реальное видео"}</span>
+                     ${item.durationLabel ? `<span class="fl-play-sub">${escapeHtml(item.durationLabel)}</span>` : ""}
+                   </button>
+                 </div>`
+            : renderVaultFigure(item.imgId, item.title);
+          return `
           <div class="fl-video-card">
             <div class="fl-video-meta">
               <span class="stage-badge">${escapeHtml(item.badge)}</span>
@@ -1625,19 +1645,48 @@
               </div>
             </div>
             <div class="fl-video-frame">
-              ${renderVaultFigure(item.imgId, item.title)}
+              ${mediaHtml}
             </div>
             <div class="b3-gal-prompt">
               <div class="b3-prompt-top">
-                <span class="b3-prompt-title">Готовый промпт для видео (со звуком):</span>
+                <span class="b3-prompt-title">Точный промпт из этого видео (со звуком):</span>
                 <button type="button" class="btn btn-primary btn-sm" data-copy-prompt="${escapeHtml(item.prompt)}">📋 Скопировать промпт</button>
               </div>
               <p class="b3-prompt-text">${escapeHtml(item.prompt)}</p>
             </div>
           </div>
-        `
+        `;
+        }
       )
       .join("");
+
+    const GA = F.googleAccountGuide || null;
+    const gaSectionHtml = GA
+      ? `
+          <section class="b3-section" id="flow-account">
+            <span class="stage-badge" style="margin-bottom:8px;display:inline-flex">${escapeHtml(GA.badge)}</span>
+            <h3 class="b3-sec-title" style="margin-top:0">${escapeHtml(GA.title)}</h3>
+            <p class="rich-p">${escapeHtml(GA.subtitle)}</p>
+            <div class="fl-methods-grid">
+              ${(GA.methods || [])
+                .map(
+                  (m) => `
+                    <div class="fl-method-card">
+                      <span class="fl-method-badge">${escapeHtml(m.badge)}</span>
+                      <h4>${escapeHtml(m.title)}</h4>
+                      <ol class="b3-sim-steps">
+                        ${(m.steps || []).map((s) => `<li>${s}</li>`).join("")}
+                      </ol>
+                      ${m.tip ? `<div class="b3-tip-note">💡 ${escapeHtml(m.tip)}</div>` : ""}
+                    </div>
+                  `
+                )
+                .join("")}
+            </div>
+            ${GA.signupUrl ? `<div class="b3-action-row" style="margin-top:12px"><a class="btn btn-outline btn-sm" href="${escapeHtml(GA.signupUrl)}" target="_blank" rel="noopener noreferrer">👤 Страница создания нового аккаунта ↗</a></div>` : ""}
+          </section>
+      `
+      : "";
 
     return `
       <article class="stage-card fl-bonus-card">
@@ -1669,6 +1718,8 @@
             <div class="fl-dev-tabs" role="tablist">${devTabsHtml}</div>
             ${devMethodsHtml}
           </section>
+
+          ${gaSectionHtml}
 
           <section class="b3-section" id="flow-start">
             <h3 class="b3-sec-title">Шаг 2 · Вход и включение панели моделей (за 1 минуту)</h3>
@@ -2833,6 +2884,12 @@
         return;
       }
 
+      const playDemoBtn = e.target.closest("[data-play-flow-demo]");
+      if (playDemoBtn) {
+        loadAndPlayFlowDemo(playDemoBtn.dataset.playFlowDemo, playDemoBtn.dataset.videoFile);
+        return;
+      }
+
       const copyPromptBtn = e.target.closest("[data-copy-prompt]");
       if (copyPromptBtn) {
         copyText(copyPromptBtn.dataset.copyPrompt, "Промпт скопирован — вставьте его на платформе!");
@@ -2911,6 +2968,46 @@
   }
 
   // ==================== ENCRYPTED ON-DEMAND VIDEO PLAYER ====================
+  async function loadAndPlayFlowDemo(demoId, filePath) {
+    if (!demoId || !filePath || !state.masterCryptoKey) return;
+    if (state.flowDemoUrls[demoId] || state.flowDemoLoading[demoId]) return;
+    const box = document.querySelector(`[data-flow-demo-box="${demoId}"]`);
+    state.flowDemoLoading[demoId] = true;
+    const btn = box && box.querySelector("[data-play-flow-demo]");
+    if (btn) {
+      btn.disabled = true;
+      const lbl = btn.querySelector(".fl-play-label");
+      const circ = btn.querySelector(".fl-play-circle");
+      if (lbl) lbl.textContent = "Загружаем видео...";
+      if (circ) circ.textContent = "⏳";
+    }
+    try {
+      const resp = await fetch(filePath);
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const dec = await decryptVaultBytes(state.masterCryptoKey, await resp.arrayBuffer());
+      const url = URL.createObjectURL(new Blob([dec], { type: "video/mp4" }));
+      state.flowDemoUrls[demoId] = url;
+      if (box) {
+        box.classList.add("is-playing");
+        box.innerHTML = `<video class="fl-video-el" src="${escapeHtml(url)}" controls autoplay playsinline loop></video>`;
+        const v = box.querySelector("video");
+        if (v) v.play().catch(() => {});
+      }
+    } catch (err) {
+      console.error("Flow demo video decrypt error:", err);
+      showToast("Не удалось загрузить пример видео — попробуйте ещё раз.");
+      if (btn) {
+        btn.disabled = false;
+        const lbl = btn.querySelector(".fl-play-label");
+        const circ = btn.querySelector(".fl-play-circle");
+        if (lbl) lbl.textContent = "Смотреть реальное видео";
+        if (circ) circ.textContent = "▶";
+      }
+    } finally {
+      state.flowDemoLoading[demoId] = false;
+    }
+  }
+
   async function loadAndPlayVideo(mode) {
     const m = mode === "mobile" ? "mobile" : "pc";
     state.videoMode = m;
