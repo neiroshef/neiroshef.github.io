@@ -325,7 +325,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=28", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=29", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -356,10 +356,36 @@
   async function loadVaultMediaInBackground() {
     if (state.mediaLoading || state.mediaLoaded || !state.masterCryptoKey) return;
     state.mediaLoading = true;
+    const urlBase = "vault-media.enc?v=12";
+    const delays = [0, 1500, 3200];
     try {
-      const resp = await fetch("vault-media.enc?v=11");
-      if (!resp.ok) return;
-      const decrypted = await decryptVaultBytes(state.masterCryptoKey, await resp.arrayBuffer());
+      let arrBuf = null;
+      for (let attempt = 0; attempt < delays.length; attempt++) {
+        if (delays[attempt] > 0) await new Promise((r) => setTimeout(r, delays[attempt]));
+        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 25000) : null;
+        try {
+          const fetchUrl = attempt === 0 ? urlBase : `${urlBase}&r=${attempt}_${Date.now()}`;
+          const resp = await fetch(fetchUrl, ctrl ? { signal: ctrl.signal } : undefined);
+          if (resp.ok) {
+            arrBuf = await resp.arrayBuffer();
+            if (arrBuf && arrBuf.byteLength > 32) break;
+          }
+        } catch (err) {
+          console.warn(`Media fetch attempt ${attempt + 1} failed:`, err);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }
+      if (!arrBuf) {
+        $$(".vault-img-wrap.loading").forEach((w) => {
+          w.classList.add("load-failed");
+          const ph = $(".img-placeholder", w);
+          if (ph) ph.innerHTML = '<span>Не удалось загрузить скриншоты</span><button type="button" class="btn btn-outline btn-xs" data-retry-media>🔄 Повторить</button>';
+        });
+        return;
+      }
+      const decrypted = await decryptVaultBytes(state.masterCryptoKey, arrBuf);
       const plain = new Uint8Array(decrypted);
       const view = new DataView(plain.buffer, plain.byteOffset, 4);
       const manifestLen = view.getUint32(0, false);
@@ -372,6 +398,7 @@
         state.mediaUrls.set(item.id, blobUrl);
       }
       state.mediaLoaded = true;
+      $$(".vault-img-wrap.load-failed").forEach((w) => w.classList.remove("load-failed"));
       hydrateVaultImages();
     } catch (e) {
       console.error("Media decrypt error:", e);
@@ -815,6 +842,74 @@
     `;
   }
 
+  function renderIntroGuideHTML(core, dev) {
+    const ig = core.main && core.main.introGuide;
+    if (!ig) {
+      return `
+        <div class="device-tips-card" style="margin-bottom:14px">
+          <div class="device-tips-title">💡 ${escapeHtml(dev.badge)}:</div>
+          <ul class="device-tips-list">
+            ${dev.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}
+          </ul>
+        </div>
+        ${renderBlocksHTML(core.main.intro, "intro")}
+      `;
+    }
+    const incCards = (ig.included || [])
+      .map(
+        (c) => `
+      <div class="ig-card">
+        <div class="ig-card-head">
+          <span class="ig-card-ico" aria-hidden="true">${escapeHtml(c.icon || "•")}</span>
+          <strong class="ig-card-title">${escapeHtml(c.title)}</strong>
+        </div>
+        <p class="ig-card-desc">${escapeHtml(c.desc)}</p>
+        ${
+          c.btnLabel && c.jumpTab
+            ? `<button type="button" class="ig-card-link" data-jump-tab="${escapeHtml(c.jumpTab)}"${c.jumpSub ? ` data-jump-sub="${escapeHtml(c.jumpSub)}"` : ""}>${escapeHtml(c.btnLabel)}</button>`
+            : ""
+        }
+      </div>`
+      )
+      .join("");
+    const ruleCards = (ig.rules || [])
+      .map(
+        (r) => `
+      <div class="ig-rule">
+        <span class="ig-rule-num">${escapeHtml(String(r.num))}</span>
+        <div class="ig-rule-body">
+          <strong>${escapeHtml(r.title)}</strong>
+          <span>${escapeHtml(r.desc)}</span>
+        </div>
+      </div>`
+      )
+      .join("");
+    return `
+      <div class="ig-wrap">
+        <div class="device-tips-card ig-dev-card">
+          <div class="device-tips-title">💡 ${escapeHtml(dev.badge)}</div>
+          <ul class="device-tips-list">
+            ${dev.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}
+          </ul>
+        </div>
+
+        <div class="ig-sec-head">${escapeHtml(ig.includedTitle || "")}</div>
+        <div class="ig-grid">${incCards}</div>
+
+        <div class="ig-sec-head">${escapeHtml(ig.rulesTitle || "")}</div>
+        <div class="ig-rules">${ruleCards}</div>
+
+        <div class="ig-notice">
+          <p>${escapeHtml(ig.vpnNotice || "")}</p>
+          <div class="ig-notice-actions">
+            <button type="button" class="btn btn-outline btn-xs" data-jump-tab="bonuses" data-jump-sub="vpn">🛡️ Бесплатный VPN</button>
+            <button type="button" class="btn btn-primary btn-xs" data-open-assistant>💬 Спросить Помощника</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderStartTab() {
     const core = state.core;
     const stages = core.main.stages;
@@ -949,13 +1044,7 @@
           <svg class="acc-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
         <div class="acc-panel">
-          <div class="device-tips-card" style="margin-bottom:14px">
-            <div class="device-tips-title">💡 ${escapeHtml(dev.badge)}:</div>
-            <ul class="device-tips-list">
-              ${dev.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}
-            </ul>
-          </div>
-          ${renderBlocksHTML(core.main.intro, "intro")}
+          ${renderIntroGuideHTML(core, dev)}
         </div>
       </div>
 
@@ -2791,6 +2880,17 @@
         renderStartTab();
         const card = $(`#${sid}`);
         if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+
+      const retryMediaBtn = e.target.closest("[data-retry-media]");
+      if (retryMediaBtn) {
+        $$(".vault-img-wrap.load-failed").forEach((w) => {
+          w.classList.remove("load-failed");
+          const ph = $(".img-placeholder", w);
+          if (ph) ph.textContent = "Расшифровка скриншота...";
+        });
+        loadVaultMediaInBackground();
         return;
       }
 

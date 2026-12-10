@@ -4753,3 +4753,167 @@ a:hover {
     padding-bottom: 84px;
   }
 }
+
+/* ==================== REDESIGNED INTRO GUIDE BENTO LAYOUT ==================== */
+.ig-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ig-dev-card {
+  margin: 0 !important;
+}
+.ig-sec-head {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--primary);
+  margin-top: 2px;
+}
+.ig-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ig-card {
+  padding: 13px 14px;
+  border-radius: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ig-card-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ig-card-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--primary-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.ig-card-title {
+  font-size: 13.8px;
+  line-height: 1.25;
+  color: var(--text);
+}
+.ig-card-desc {
+  margin: 0;
+  font-size: 12.6px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.ig-card-link {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 0;
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 12.2px;
+  font-weight: 700;
+  color: var(--primary);
+  cursor: pointer;
+}
+.ig-card-link:hover {
+  text-decoration: underline;
+}
+.ig-rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.ig-rule {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.ig-rule:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.ig-rule-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.ig-rule-body {
+  min-width: 0;
+}
+.ig-rule-body strong {
+  display: block;
+  font-size: 13.2px;
+  color: var(--text);
+  line-height: 1.25;
+  margin-bottom: 2px;
+}
+.ig-rule-body span {
+  display: block;
+  font-size: 12.2px;
+  line-height: 1.42;
+  color: var(--text-secondary);
+}
+.ig-notice {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ig-notice p {
+  margin: 0;
+  font-size: 12.3px;
+  line-height: 1.48;
+  color: var(--text-secondary);
+}
+.ig-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.vault-img-wrap.load-failed .img-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 720px) {
+  .ig-grid,
+  .ig-rules {
+    grid-template-columns: 1fr;
+  }
+  .ig-rule:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+  .ig-card {
+    padding: 12px;
+  }
+  .ig-notice-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
