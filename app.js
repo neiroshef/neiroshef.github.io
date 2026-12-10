@@ -325,7 +325,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=25", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=26", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -1164,6 +1164,48 @@
           <a class="btn btn-outline btn-sm" href="${escapeHtml(core.links.pdfUrl)}" target="_blank" rel="noopener noreferrer">Скачать PDF v2.0 (8.5 МБ)</a>
         </div>
       </div>
+
+      <!-- Native Mobile Hub (avoids mobile cross-origin iframe scaling bugs & double bottom nav) -->
+      <div class="prompts-mobile-hub">
+        <div class="prompts-mob-hero">
+          <span class="stage-badge">1000 промптов · Работает в РФ без VPN</span>
+          <h3>Открывайте базу на полный экран телефона</h3>
+          <p class="rich-p">На смартфоне интерактивная база удобнее всего работает в отдельной полноэкранной вкладке — без двойных панелей меню и с плавным копированием в 1 нажатие.</p>
+          <a class="btn btn-primary btn-lg prompts-mob-cta" href="${escapeHtml(fullUrl)}" target="_blank" rel="noopener noreferrer">🚀 Открыть базу 1000 промптов &nearr;</a>
+          <a class="btn btn-outline prompts-mob-pdf" href="${escapeHtml(core.links.pdfUrl)}" target="_blank" rel="noopener noreferrer">📥 Скачать PDF-сборник v2.0 (259 стр.)</a>
+        </div>
+        <div class="prompts-mob-grid">
+          <div class="prompts-mob-feat">
+            <span class="prompts-mob-ico" aria-hidden="true">🎨</span>
+            <div>
+              <strong>Фото, ретушь и карточки WB/Ozon (250)</strong>
+              <span>Живые примеры «До / После», портреты, замена фона и ретушь кожи</span>
+            </div>
+          </div>
+          <div class="prompts-mob-feat">
+            <span class="prompts-mob-ico" aria-hidden="true">✍️</span>
+            <div>
+              <strong>Тексты, бизнес, учёба и код (700)</strong>
+              <span>Живой конструктор [квадратных скобок] — подставьте свои данные за секунду</span>
+            </div>
+          </div>
+          <div class="prompts-mob-feat">
+            <span class="prompts-mob-ico" aria-hidden="true">🎬</span>
+            <div>
+              <strong>Готовые сценарии для видео (50)</strong>
+              <span>Промпты с движением камеры, светом и атмосферным звуком</span>
+            </div>
+          </div>
+          <div class="prompts-mob-feat">
+            <span class="prompts-mob-ico" aria-hidden="true">⭐</span>
+            <div>
+              <strong>Умный поиск, избранное и копирование</strong>
+              <span>Фильтры по 20 категориям, подбор лучших моделей и сохранение любимых промптов</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="prompts-frame-wrap">
         <div class="prompts-loader" id="promptsLoader">
           <span class="prompts-spinner" aria-hidden="true"></span>
@@ -2519,7 +2561,7 @@
     $$(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabName));
     syncAssistantFabVisibility();
 
-    if (tabName === "prompts" && state.core) {
+    if (tabName === "prompts" && state.core && window.innerWidth > 768) {
       const iframe = $("#promptsIframe");
       const loader = $("#promptsLoader");
       const curTheme = document.documentElement.getAttribute("data-theme") || "dark";
@@ -2530,7 +2572,7 @@
         state.promptsIframeLoaded = true;
       }
     }
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }
 
   let lightboxZoom = 1;
