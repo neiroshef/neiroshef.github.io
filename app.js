@@ -326,7 +326,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=32", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=33", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -1160,7 +1160,7 @@
           <div class="video-promo-left">
             <span class="video-promo-icon" aria-hidden="true">▶</span>
             <div>
-              <div class="video-promo-title">Видеоинструкция по запуску (2 мин)</div>
+              <div class="video-promo-title">Видеоинструкция по запуску (2,5 мин)</div>
               <div class="video-promo-sub">Все шаги от А до Я с русской озвучкой и крупными субтитрами · работает без VPN</div>
             </div>
           </div>
