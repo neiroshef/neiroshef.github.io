@@ -326,7 +326,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=34", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=35", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -1750,6 +1750,55 @@
       )
       .join("");
 
+    const DC = F.bypassSection.dnsCatalog || null;
+    const dnsCatalogHtml = DC && (DC.items || []).length
+      ? `
+        <div class="fl-dns-box" id="flow-dns-list">
+          ${DC.badge ? `<span class="stage-badge" style="margin-bottom:8px;display:inline-flex">${escapeHtml(DC.badge)}</span>` : ""}
+          <h4 class="fl-dns-title">${escapeHtml(DC.title || "")}</h4>
+          ${DC.subtitle ? `<p class="rich-p" style="margin-bottom:12px">${escapeHtml(DC.subtitle)}</p>` : ""}
+          <div class="fl-dns-grid">
+            ${(DC.items || [])
+              .map(
+                (item) => `
+                  <div class="fl-dns-card">
+                    <div class="fl-dns-head">
+                      <div class="fl-dns-name-wrap">
+                        <span class="fl-dns-rank">${escapeHtml(item.rank)}</span>
+                        <strong class="fl-dns-name">${escapeHtml(item.name)}</strong>
+                      </div>
+                      ${item.tag ? `<span class="fl-dns-tag fl-dns-tag-${escapeHtml(item.tagKind || "alt")}">${escapeHtml(item.tag)}</span>` : ""}
+                    </div>
+                    ${item.desc ? `<p class="fl-dns-desc">${escapeHtml(item.desc)}</p>` : ""}
+                    <div class="fl-dns-entries">
+                      ${(item.entries || [])
+                        .map(
+                          (en) => `
+                            <div class="fl-dns-entry">
+                              <span class="fl-dns-entry-lbl">${escapeHtml(en.label)}</span>
+                              <code class="fl-dns-code">${escapeHtml(en.value)}</code>
+                              <button type="button" class="btn btn-outline btn-sm fl-dns-copy" data-copy-text="${escapeHtml(en.value)}">📋 Скопировать</button>
+                            </div>
+                          `
+                        )
+                        .join("")}
+                    </div>
+                    ${(item.iosUrl || item.siteUrl) ? `
+                      <div class="fl-dns-links">
+                        ${item.iosUrl ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(item.iosUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.iosLabel || "📱 Профиль iOS ↗")}</a>` : ""}
+                        ${item.siteUrl ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(item.siteUrl)}" target="_blank" rel="noopener noreferrer">🌐 Сайт сервиса ↗</a>` : ""}
+                      </div>
+                    ` : ""}
+                  </div>
+                `
+              )
+              .join("")}
+          </div>
+          ${DC.note ? `<div class="fl-dns-note">⚠️ ${escapeHtml(DC.note)}</div>` : ""}
+        </div>
+      `
+      : "";
+
     const devMethodsHtml = activeDev
       ? `
         <div class="fl-dev-panel">
@@ -1758,12 +1807,13 @@
             ${(activeDev.methods || [])
               .map(
                 (m) => `
-                  <div class="fl-method-card">
+                  <div class="fl-method-card${m.wide ? " is-wide" : ""}">
                     <span class="fl-method-badge">${escapeHtml(m.badge)}</span>
                     <h4>${escapeHtml(m.title)}</h4>
                     <ol class="b3-sim-steps">
                       ${(m.steps || []).map((s) => `<li>${s}</li>`).join("")}
                     </ol>
+                    ${m.actionUrl ? `<div class="fl-method-actions"><a class="btn btn-primary btn-sm" href="${escapeHtml(m.actionUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(m.actionLabel || "Открыть ↗")}</a></div>` : ""}
                     ${m.tip ? `<div class="b3-tip-note">💡 ${escapeHtml(m.tip)}</div>` : ""}
                   </div>
                 `
@@ -1942,7 +1992,7 @@
             <p>${escapeHtml(F.outlookReminder)}</p>
             <div class="b3-action-row">
               <a class="btn btn-primary" href="${escapeHtml(F.platformUrl)}" target="_blank" rel="noopener noreferrer">🍌 Открыть бонусную платформу ↗</a>
-              <a class="btn btn-outline" href="${escapeHtml(F.dnsUrl)}" target="_blank" rel="noopener noreferrer">🌐 Бесплатный AI-DNS ↗</a>
+              <a class="btn btn-outline" href="#flow-dns-list">🌐 ТОП-5 рабочих DNS ↓</a>
               <button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Бесплатный VPN для РФ</button>
             </div>
           </div>
@@ -1951,6 +2001,7 @@
             <h3 class="b3-sec-title">Шаг 1 · ${escapeHtml(F.bypassSection.title)}</h3>
             <p class="rich-p">${escapeHtml(F.bypassSection.subtitle)}</p>
             <div class="fl-why-box">ℹ️ ${escapeHtml(F.bypassSection.whyNote)}</div>
+            ${dnsCatalogHtml}
             <div class="fl-dev-tabs" role="tablist">${devTabsHtml}</div>
             ${devMethodsHtml}
           </section>

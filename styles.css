@@ -4190,6 +4190,162 @@ a:hover {
   gap: 8px;
 }
 
+.fl-method-card.is-wide {
+  grid-column: 1 / -1;
+}
+
+.fl-method-actions {
+  margin-top: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* TOP-5 Smart DNS Catalog inside Flow Bypass */
+.fl-dns-box {
+  margin: 0 0 16px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--accent-border);
+  background: var(--surface-2);
+}
+
+.fl-dns-title {
+  margin: 0 0 6px;
+  font-size: 15.5px;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.fl-dns-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fl-dns-card {
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fl-dns-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fl-dns-name-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fl-dns-rank {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid var(--accent-border);
+}
+
+.fl-dns-name {
+  font-size: 14.5px;
+  color: var(--text);
+}
+
+.fl-dns-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-soft);
+}
+
+.fl-dns-tag-best {
+  background: rgba(163, 230, 53, 0.14);
+  border-color: rgba(163, 230, 53, 0.42);
+  color: var(--primary);
+}
+
+.fl-dns-tag-good {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.35);
+  color: #38bdf8;
+}
+
+.fl-dns-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-soft);
+}
+
+.fl-dns-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fl-dns-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.fl-dns-entry-lbl {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-soft);
+  min-width: 112px;
+}
+
+.fl-dns-code {
+  flex: 1 1 200px;
+  font-size: 12.5px;
+  word-break: break-all;
+  color: var(--text);
+  background: transparent;
+  padding: 0;
+}
+
+.fl-dns-copy {
+  flex-shrink: 0;
+}
+
+.fl-dns-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.fl-dns-note {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
 .fl-method-badge {
   align-self: flex-start;
   font-size: 11px;
@@ -4601,6 +4757,24 @@ a:hover {
   }
   .fl-dev-panel {
     padding: 12px;
+  }
+  .fl-dns-box {
+    padding: 12px;
+  }
+  .fl-dns-entry {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+  }
+  .fl-dns-entry-lbl {
+    min-width: 0;
+  }
+  .fl-dns-code {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+  .fl-dns-copy {
+    align-self: flex-start;
   }
   .fl-credit-table thead {
     display: none;
