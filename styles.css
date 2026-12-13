@@ -4194,8 +4194,15 @@ a:hover {
   grid-column: 1 / -1;
 }
 
+.fl-method-foot {
+  margin-top: auto;
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .fl-method-actions {
-  margin-top: 2px;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -4208,6 +4215,7 @@ a:hover {
   border-radius: 14px;
   border: 1px solid var(--accent-border);
   background: var(--surface-2);
+  scroll-margin-top: 86px;
 }
 
 .fl-dns-title {
@@ -4282,6 +4290,18 @@ a:hover {
   background: rgba(56, 189, 248, 0.12);
   border-color: rgba(56, 189, 248, 0.35);
   color: #38bdf8;
+}
+
+[data-theme="light"] .fl-dns-tag-best {
+  color: #365314;
+  background: rgba(101, 163, 13, 0.14);
+  border-color: rgba(101, 163, 13, 0.38);
+}
+
+[data-theme="light"] .fl-dns-tag-good {
+  color: #0369a1;
+  background: rgba(2, 132, 199, 0.1);
+  border-color: rgba(2, 132, 199, 0.32);
 }
 
 .fl-dns-desc {

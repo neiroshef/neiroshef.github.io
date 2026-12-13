@@ -326,7 +326,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=36", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=37", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -1799,6 +1799,26 @@
       `
       : "";
 
+    const renderMethodFooter = (m) => {
+      const btns = [];
+      if (m.actionUrl) {
+        btns.push(`<a class="btn btn-primary btn-sm" href="${escapeHtml(m.actionUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(m.actionLabel || "Открыть ↗")}</a>`);
+      }
+      if (m.copyValue) {
+        btns.push(`<button type="button" class="btn btn-primary btn-sm" data-copy-text="${escapeHtml(m.copyValue)}">${escapeHtml(m.copyLabel || "📋 Скопировать")}</button>`);
+      }
+      if (m.jumpAnchor) {
+        btns.push(`<button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${escapeHtml(m.jumpAnchor)}">${escapeHtml(m.jumpLabel || "🛡️ Открыть VPN →")}</button>`);
+      }
+      if (!btns.length && !m.tip) return "";
+      return `
+        <div class="fl-method-foot">
+          ${btns.length ? `<div class="fl-method-actions">${btns.join("")}</div>` : ""}
+          ${m.tip ? `<div class="b3-tip-note">💡 ${escapeHtml(m.tip)}</div>` : ""}
+        </div>
+      `;
+    };
+
     const devMethodsHtml = activeDev
       ? `
         <div class="fl-dev-panel">
@@ -1813,8 +1833,7 @@
                     <ol class="b3-sim-steps">
                       ${(m.steps || []).map((s) => `<li>${s}</li>`).join("")}
                     </ol>
-                    ${m.actionUrl ? `<div class="fl-method-actions"><a class="btn btn-primary btn-sm" href="${escapeHtml(m.actionUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(m.actionLabel || "Открыть ↗")}</a></div>` : ""}
-                    ${m.tip ? `<div class="b3-tip-note">💡 ${escapeHtml(m.tip)}</div>` : ""}
+                    ${renderMethodFooter(m)}
                   </div>
                 `
               )
@@ -1963,7 +1982,7 @@
                       <ol class="b3-sim-steps">
                         ${(m.steps || []).map((s) => `<li>${s}</li>`).join("")}
                       </ol>
-                      ${m.tip ? `<div class="b3-tip-note">💡 ${escapeHtml(m.tip)}</div>` : ""}
+                      ${renderMethodFooter(m)}
                     </div>
                   `
                 )
