@@ -1798,16 +1798,20 @@ a:hover {
   gap: 16px;
 }
 
+.review-banner > div {
+  flex: 1 1 360px;
+}
+
 .review-banner h3 {
-  margin: 0 0 4px;
+  margin: 0 0 6px;
   font-size: 17px;
 }
 
 .review-banner p {
   margin: 0;
   font-size: 13.5px;
+  line-height: 1.5;
   color: var(--text-secondary);
-  max-width: 560px;
 }
 
 /* ==================== TAB 3: PROMPTS EMBED ==================== */
