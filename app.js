@@ -326,7 +326,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=38", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=39", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -1202,9 +1202,8 @@
       <div class="review-banner">
         <div>
           <h3>Всё получилось и нейросети заработали?</h3>
-          <p>Буду очень благодарен за пару слов в отзыве на Авито — если захотите прикрепить фото, добавьте, пожалуйста, готовую сгенерированную картинку, а не скриншот браузера 🙂</p>
+          <p>Буду очень благодарен за пару слов в отзыве: <strong>выключите VPN</strong>, откройте <strong>приложение Авито → наш чат или раздел «Заказы»</strong> и нажмите «Оставить отзыв» прямо под заказом. Если захотите добавить фото — прикрепите, пожалуйста, готовую сгенерированную картинку, а не скриншот браузера 🙂</p>
         </div>
-        <a class="btn btn-primary" href="${escapeHtml(core.links.avitoReviewUrl)}" target="_blank" rel="noopener noreferrer">Оставить отзыв на Авито &rarr;</a>
       </div>
     `;
 
@@ -1511,14 +1510,6 @@
                 <button type="submit" class="btn btn-primary">${escapeHtml(L.submitLabel)}</button>
               </form>
               <div id="secretBonusError" class="gate-error" role="alert" hidden></div>
-
-              ${
-                core.links && core.links.avitoReviewUrl
-                  ? `<div class="b3-unlock-links">
-                      <a class="btn btn-outline btn-sm" href="${escapeHtml(core.links.avitoReviewUrl)}" target="_blank" rel="noopener noreferrer">⭐⭐⭐⭐⭐ Оставить отзыв на Авито &rarr;</a>
-                    </div>`
-                  : ""
-              }
             </div>
           </div>
         </article>
