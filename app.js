@@ -17,6 +17,8 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
+  const detectedPlatform = detectPlatformInfo();
+
   const state = {
     activeKey: null,
     activeKeyId: null,
@@ -34,7 +36,9 @@
     flowBypassDev: "",
     flowDemoUrls: {},
     flowDemoLoading: {},
+    detectedPlatform,
     device: detectDefaultDevice(),
+    deviceIsManual: Boolean(loadString(STORAGE_DEVICE, "")),
     readMode: loadReadMode(), // "list" | "wizard"
     stageStepIdx: { "stage-1": 0, "stage-2": 0, "stage-3": 0 },
     flippedImgs: new Set(), // img block keys manually flipped between mobile/pc
@@ -103,13 +107,57 @@
     `;
   }
 
-  function detectDefaultDevice() {
-    const saved = localStorage.getItem(STORAGE_DEVICE);
-    if (saved && ["iphone", "android", "pc"].includes(saved)) return saved;
+  function detectPlatformInfo() {
     const ua = navigator.userAgent || "";
-    if (/iPhone|iPad|iPod/i.test(ua)) return "iphone";
-    if (/Android/i.test(ua)) return "android";
-    return "pc";
+    const uad = navigator.userAgentData || null;
+    const uadPlat = String((uad && uad.platform) || "").toLowerCase();
+    const plat = String(navigator.platform || "").toLowerCase();
+    const touchPts = Number(navigator.maxTouchPoints || 0);
+
+    const isIpadOs = /ipad/i.test(ua) || (plat === "macintel" && touchPts > 1);
+    const isIos = /iPhone|iPod/i.test(ua) || isIpadOs || uadPlat === "ios";
+    const isAndroid = !isIos && (/Android/i.test(ua) || uadPlat === "android");
+
+    let device = "pc";
+    let osLabel = "ПК";
+    if (isIos) {
+      device = "iphone";
+      osLabel = isIpadOs ? "iPad (iPadOS)" : "iPhone (iOS)";
+    } else if (isAndroid) {
+      device = "android";
+      osLabel = "Android";
+    } else if (/win/i.test(uadPlat) || /Windows/i.test(ua) || /win/i.test(plat)) {
+      osLabel = "ПК (Windows)";
+    } else if (/mac/i.test(uadPlat) || /Macintosh|Mac OS X/i.test(ua) || /mac/i.test(plat)) {
+      osLabel = "ПК (macOS)";
+    } else if (/linux/i.test(uadPlat) || /Linux/i.test(ua) || /linux/i.test(plat)) {
+      osLabel = "ПК (Linux)";
+    }
+
+    const isYandex = /YaBrowser|YaApp_Android|YaApp_iOS/i.test(ua);
+    let browserLabel = "";
+    if (isYandex) browserLabel = "Яндекс Браузер";
+    else if (/Edg|EdgiOS|EdgA/i.test(ua)) browserLabel = "Edge";
+    else if (/OPR|Opera/i.test(ua)) browserLabel = "Opera";
+    else if (/Firefox|FxiOS/i.test(ua)) browserLabel = "Firefox";
+    else if (/CriOS|Chrome/i.test(ua)) browserLabel = "Chrome";
+    else if (/Safari/i.test(ua)) browserLabel = "Safari";
+
+    return {
+      device,
+      osLabel,
+      browserLabel,
+      isYandex,
+      isTouch: touchPts > 0 || Boolean(uad && uad.mobile),
+    };
+  }
+
+  function detectDefaultDevice() {
+    try {
+      const saved = localStorage.getItem(STORAGE_DEVICE);
+      if (saved && ["iphone", "android", "pc"].includes(saved)) return saved;
+    } catch {}
+    return detectedPlatform.device;
   }
 
   function loadReadMode() {
@@ -817,12 +865,6 @@
     $("#portalShell").hidden = false;
     $("#activeKeyBadge").textContent = state.activeKey;
 
-    renderStartTab();
-    renderHelpTab();
-    renderPromptsTab();
-    renderBonusesTab();
-    initAssistant();
-
     const params = new URLSearchParams(window.location.search);
     const urlTab = params.get("tab");
     const urlSub = params.get("sub");
@@ -831,16 +873,21 @@
 
     if (urlDev && ["iphone", "android", "pc"].includes(urlDev)) {
       state.device = urlDev;
+      state.deviceIsManual = urlDev !== state.detectedPlatform.device;
     }
     if (urlMode && ["list", "wizard"].includes(urlMode)) {
       state.readMode = urlMode;
     }
-    renderStartTab();
-
     if (urlSub && ["flow", "vpn", "pdf", "secret"].includes(urlSub)) {
       state.bonusSub = urlSub;
-      renderBonusesTab();
     }
+
+    renderStartTab();
+    renderHelpTab();
+    renderPromptsTab();
+    renderBonusesTab();
+    initAssistant();
+
     if (urlTab && ["start", "help", "prompts", "bonuses"].includes(urlTab)) {
       switchTab(urlTab);
     } else {
@@ -849,14 +896,35 @@
   }
 
   function getDeviceVpnAnchor() {
+    const dev = state.core && state.core.deviceGuides && state.core.deviceGuides[state.device];
+    if (dev && dev.arenaSetup && dev.arenaSetup.vpnAnchor) return dev.arenaSetup.vpnAnchor;
     return state.device === "iphone" ? "vpn-iphone" : "vpn-main";
   }
 
+  function renderStageDeviceHint(stageId) {
+    const dev = state.core && state.core.deviceGuides && (state.core.deviceGuides[state.device] || state.core.deviceGuides.pc);
+    const setup = dev && dev.arenaSetup;
+    if (!setup) return "";
+    const tip = stageId === "stage-1" ? setup.stage1Tip : stageId === "stage-2" ? setup.stage2Tip : "";
+    if (!tip) return "";
+    const icon = state.device === "iphone" ? "📱" : state.device === "android" ? "🤖" : "💻";
+    const label = dev.shortLabel || dev.label || "";
+    return `
+      <div class="stage-device-hint">
+        <span class="stage-device-hint-badge">${icon} Под ваш ${escapeHtml(label)}</span>
+        <span class="stage-device-hint-text">${escapeHtml(tip)}</span>
+      </div>
+    `;
+  }
+
   function renderStage2VpnStrip() {
-    const devLabel = state.device === "iphone" ? "для iPhone" : "для Android / ПК";
+    const dev = state.core && state.core.deviceGuides && (state.core.deviceGuides[state.device] || state.core.deviceGuides.pc);
+    const setup = dev && dev.arenaSetup;
+    const devLabel = state.device === "iphone" ? "для iPhone" : state.device === "android" ? "для Android" : "для ПК";
+    const vpnHint = setup && setup.vpnName ? ` (${escapeHtml(setup.vpnName)})` : "";
     return `
       <div class="vpn-quick-strip">
-        <span>🌐 <strong>Не открывается сайт платформы?</strong> Включите бесплатный VPN ${devLabel} — настройка занимает 2 минуты.</span>
+        <span>🌐 <strong>Не открывается сайт платформы?</strong> Включите бесплатный VPN ${devLabel}${vpnHint} — настройка занимает 2 минуты.</span>
         <button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Открыть бесплатный VPN &rarr;</button>
       </div>
     `;
@@ -893,8 +961,10 @@
 
   function renderStageBodyHTML(st, nextStage) {
     const extraTop =
-      st.id === "stage-2"
-        ? `${renderSavedEmailQuickBar()}${renderStage2VpnStrip()}`
+      st.id === "stage-1"
+        ? renderStageDeviceHint("stage-1")
+        : st.id === "stage-2"
+        ? `${renderStageDeviceHint("stage-2")}${renderSavedEmailQuickBar()}${renderStage2VpnStrip()}`
         : "";
     const extraBottom = st.id === "stage-1" ? renderEmailHelperHTML() : st.id === "stage-3" ? renderStage3NextBox() : "";
 
@@ -958,9 +1028,26 @@
         ${renderBlocksHTML(core.main.intro, "intro")}
       `;
     }
+    const secretOpened = isBonus3Open(core);
     const incCards = (ig.included || [])
-      .map(
-        (c) => `
+      .map((c) => {
+        const isSecret = c.featured === "secret" || c.jumpSub === "secret";
+        if (isSecret) {
+          const badgeTxt = secretOpened ? c.badgeUnlocked || "✓ ОТКРЫТ" : c.badgeLocked || "🎁 ПОДАРОК";
+          const ctaTxt = secretOpened ? c.btnLabelUnlocked || "Перейти к платформе →" : c.btnLabel || "Открыть бесплатно →";
+          return `
+            <div class="ig-card ig-card-secret ${secretOpened ? "is-open" : ""}">
+              <div class="ig-card-head ig-card-secret-head">
+                <span class="ig-card-ico ig-card-ico-secret" aria-hidden="true">${escapeHtml(c.icon || "🎁")}</span>
+                <strong class="ig-card-title">${escapeHtml(c.title)}</strong>
+                <span class="ig-secret-pill">${escapeHtml(badgeTxt)}</span>
+              </div>
+              <p class="ig-card-desc">${escapeHtml(c.desc)}</p>
+              <button type="button" class="btn ${secretOpened ? "btn-outline" : "btn-primary"} btn-sm ig-secret-btn" data-jump-tab="${escapeHtml(c.jumpTab || "bonuses")}" data-jump-sub="${escapeHtml(c.jumpSub || "secret")}">${escapeHtml(ctaTxt)}</button>
+            </div>
+          `;
+        }
+        return `
       <div class="ig-card">
         <div class="ig-card-head">
           <span class="ig-card-ico" aria-hidden="true">${escapeHtml(c.icon || "•")}</span>
@@ -974,9 +1061,29 @@
             ? `<button type="button" class="ig-card-link" data-scroll-to="${escapeHtml(c.scrollTo)}">${escapeHtml(c.btnLabel)}</button>`
             : ""
         }
-      </div>`
-      )
+      </div>`;
+      })
       .join("");
+    const setup = dev.arenaSetup;
+    const setupGridHtml = setup
+      ? `
+        <div class="ig-setup-grid">
+          <div class="ig-setup-item">
+            <span class="ig-setup-k">🌐 Рекомендуемый браузер</span>
+            <span class="ig-setup-v">${escapeHtml(setup.browser)}</span>
+          </div>
+          <div class="ig-setup-item">
+            <span class="ig-setup-k">📧 Почта и подтверждение</span>
+            <span class="ig-setup-v">${escapeHtml(setup.mailFlow)}</span>
+          </div>
+          <div class="ig-setup-item">
+            <span class="ig-setup-k">🛡️ Бесплатный VPN (если сайт не грузится)</span>
+            <span class="ig-setup-v">${escapeHtml(setup.vpnName)}</span>
+            <button type="button" class="ig-card-link ig-setup-link" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${escapeHtml(setup.vpnAnchor || getDeviceVpnAnchor())}">${escapeHtml(setup.vpnBtnLabel || "Открыть инструкцию VPN →")}</button>
+          </div>
+        </div>
+      `
+      : "";
     const ruleCards = (ig.rules || [])
       .map(
         (r) => `
@@ -993,6 +1100,7 @@
       <div class="ig-wrap">
         <div class="device-tips-card ig-dev-card">
           <div class="device-tips-title">💡 ${escapeHtml(dev.badge)}</div>
+          ${setupGridHtml}
           <ul class="device-tips-list">
             ${dev.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}
           </ul>
@@ -1007,7 +1115,7 @@
         <div class="ig-notice">
           <p>${escapeHtml(ig.vpnNotice || "")}</p>
           <div class="ig-notice-actions">
-            <button type="button" class="btn btn-outline btn-xs" data-jump-tab="bonuses" data-jump-sub="vpn">🛡️ Бесплатный VPN</button>
+            <button type="button" class="btn btn-outline btn-xs" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Бесплатный VPN</button>
             <button type="button" class="btn btn-primary btn-xs" data-open-assistant>💬 Спросить Помощника</button>
           </div>
         </div>
@@ -1096,12 +1204,37 @@
       })
       .join("");
 
+    const det = state.detectedPlatform;
+    const isMatchedAuto = state.device === det.device;
+    const detLabel = det.browserLabel ? `${det.osLabel} · ${det.browserLabel}` : det.osLabel;
+    const autoBarHtml = `
+      <div class="device-auto-bar ${det.isYandex ? "has-warn" : ""}">
+        <span class="device-auto-status">
+          ${
+            isMatchedAuto
+              ? `<span class="device-auto-dot" aria-hidden="true"></span>Определено автоматически: <strong>${escapeHtml(detLabel)}</strong> — параметры, скриншоты, видео и VPN настроены под вас`
+              : `Выбран режим: <strong>${escapeHtml(dev.shortLabel || dev.label)}</strong> (ваше устройство: ${escapeHtml(det.osLabel)})`
+          }
+        </span>
+        ${
+          !isMatchedAuto
+            ? `<button type="button" class="device-auto-reset" data-reset-device-auto="1">Вернуть авто (${escapeHtml(det.osLabel)})</button>`
+            : ""
+        }
+        ${
+          det.isYandex
+            ? `<div class="device-auto-warn">⚠️ В Яндекс Браузере возможны ошибки входа — лучше откройте кабинет в Chrome или Safari.</div>`
+            : ""
+        }
+      </div>
+    `;
+
     $("#startMount").innerHTML = `
       <div class="club-hero club-hero-compact">
         <div class="club-hero-top">
           <div>
             <h1>Подключаем нейросети за 3 шага</h1>
-            <p class="club-hero-sub">От создания почты до первого фото или ответа нейросети. Выберите нужный этап ниже — скриншоты подстраиваются под ваше устройство.</p>
+            <p class="club-hero-sub">От создания почты до первого фото или ответа нейросети. Параметры входа и скриншоты автоматически подстроены под ваше устройство.</p>
           </div>
           <div class="hero-top-actions">
             <button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Бесплатный VPN</button>
@@ -1126,6 +1259,8 @@
           </div>
         </div>
 
+        ${autoBarHtml}
+
         <div class="progress-mini">
           <div class="progress-mini-head">
             <span>Прогресс: ${doneCount} из ${stages.length}</span>
@@ -1137,21 +1272,18 @@
         </div>
       </div>
 
-      <div class="acc-item intro-accordion" id="sec-intro" data-acc>
-        <button type="button" class="acc-trigger" data-acc-toggle>
-          <span class="acc-left">
-            <span class="acc-icon" aria-hidden="true">💡</span>
-            <span class="acc-title-wrap">
-              <span class="acc-cat">${escapeHtml(dev.badge)} · Перед стартом</span>
-              <span>Памятка, советы под ваше устройство и что входит в доступ</span>
-            </span>
-          </span>
-          <svg class="acc-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
-        <div class="acc-panel">
+      <section class="intro-panel" id="sec-intro" aria-label="Памятка и состав доступа">
+        <div class="intro-panel-head">
+          <span class="acc-icon" aria-hidden="true">💡</span>
+          <div class="acc-title-wrap">
+            <span class="acc-cat">${escapeHtml(dev.badge)} · Перед стартом</span>
+            <h2 class="intro-panel-title">Памятка, параметры под ваше устройство и что входит в доступ</h2>
+          </div>
+        </div>
+        <div class="intro-panel-body">
           ${renderIntroGuideHTML(core, dev)}
         </div>
-      </div>
+      </section>
 
       ${
         core.videoGuides
@@ -1168,22 +1300,6 @@
             <button type="button" class="btn ${isMobileDevice() ? "btn-primary" : "btn-outline"} btn-sm" data-open-video="mobile">📱 Для телефона</button>
             <button type="button" class="btn ${!isMobileDevice() ? "btn-primary" : "btn-outline"} btn-sm" data-open-video="pc">💻 Для ПК</button>
           </div>
-        </div>
-      `
-          : ""
-      }
-
-      ${
-        core.secretBonus && core.secretBonus.topStrip
-          ? `
-        <div class="bonus3-top-strip ${isBonus3Open(core) ? "is-open" : ""}" role="region" aria-label="Дополнительный бонус">
-          <div class="bonus3-top-left">
-            <span class="bonus3-top-badge">${escapeHtml(core.secretBonus.topStrip.badge)}</span>
-            <span class="bonus3-top-text">${escapeHtml(isBonus3Open(core) ? core.secretBonus.topStrip.textUnlocked : core.secretBonus.topStrip.textLocked)}</span>
-          </div>
-          <button type="button" class="btn ${isBonus3Open(core) ? "btn-outline" : "btn-primary"} btn-sm bonus3-top-cta" data-jump-tab="bonuses" data-jump-sub="secret">
-            ${escapeHtml(isBonus3Open(core) ? core.secretBonus.topStrip.ctaUnlocked : core.secretBonus.topStrip.ctaLocked)}
-          </button>
         </div>
       `
           : ""
@@ -2074,6 +2190,19 @@
     } else if (sub === "flow") {
       bodyHtml = renderFlowBonusHtml(core);
     } else if (sub === "vpn") {
+      const devGuide = core.deviceGuides[state.device] || core.deviceGuides.pc;
+      const vpnSetup = devGuide && devGuide.arenaSetup;
+      const vpnDevBanner = vpnSetup
+        ? `
+          <div class="vpn-device-banner">
+            <div class="vpn-device-banner-body">
+              <span class="vpn-device-banner-tag">✓ Подобрано для вашего устройства: ${escapeHtml(devGuide.shortLabel || devGuide.label)}</span>
+              <p>${escapeHtml(vpnSetup.vpnBannerDesc || "")}</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" data-scroll-to="#${escapeHtml(vpnSetup.vpnAnchor || getDeviceVpnAnchor())}">${escapeHtml(vpnSetup.vpnBtnLabel || "Перейти к инструкции ↓")}</button>
+          </div>
+        `
+        : "";
       bodyHtml = `
         <article class="stage-card">
           <div class="stage-head">
@@ -2084,6 +2213,7 @@
             </div>
           </div>
           <div class="stage-body">
+            ${vpnDevBanner}
             ${renderBlocksHTML(core.vpn.blocks, "vpn")}
           </div>
         </article>
@@ -3008,16 +3138,38 @@
       const devBtn = e.target.closest("[data-set-device]");
       if (devBtn) {
         state.device = devBtn.dataset.setDevice;
+        state.deviceIsManual = true;
+        state.flowBypassDev = "";
         state.flippedImgs.clear();
         try {
           localStorage.setItem(STORAGE_DEVICE, state.device);
         } catch {}
         renderStartTab();
+        renderHelpTab();
+        renderBonusesTab();
+        hydrateVaultImages();
         showToast(
           state.device === "pc"
             ? "Показан вид для ПК (Windows / Mac)"
             : `Показан мобильный вид (${state.device === "iphone" ? "iPhone" : "Android"})`
         );
+        return;
+      }
+
+      const resetDevBtn = e.target.closest("[data-reset-device-auto]");
+      if (resetDevBtn) {
+        state.device = state.detectedPlatform.device;
+        state.deviceIsManual = false;
+        state.flowBypassDev = "";
+        state.flippedImgs.clear();
+        try {
+          localStorage.removeItem(STORAGE_DEVICE);
+        } catch {}
+        renderStartTab();
+        renderHelpTab();
+        renderBonusesTab();
+        hydrateVaultImages();
+        showToast(`Возвращено автоопределение: ${state.detectedPlatform.osLabel}`);
         return;
       }
 
