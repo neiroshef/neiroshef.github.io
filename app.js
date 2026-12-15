@@ -959,13 +959,25 @@
     `;
   }
 
+  function renderStagePrimaryAction(st) {
+    const act = st && st.primaryAction;
+    if (!act || !act.url) return "";
+    return `
+      <div class="stage-primary-cta">
+        <a class="btn btn-primary stage-primary-btn" href="${escapeHtml(act.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(act.label)}</a>
+        ${act.note ? `<span class="stage-primary-note">${escapeHtml(act.note)}</span>` : ""}
+      </div>
+    `;
+  }
+
   function renderStageBodyHTML(st, nextStage) {
+    const primaryCta = renderStagePrimaryAction(st);
     const extraTop =
       st.id === "stage-1"
-        ? renderStageDeviceHint("stage-1")
+        ? `${primaryCta}${renderStageDeviceHint("stage-1")}`
         : st.id === "stage-2"
-        ? `${renderStageDeviceHint("stage-2")}${renderSavedEmailQuickBar()}${renderStage2VpnStrip()}`
-        : "";
+        ? `${primaryCta}${renderStageDeviceHint("stage-2")}${renderSavedEmailQuickBar()}${renderStage2VpnStrip()}`
+        : primaryCta;
     const extraBottom = st.id === "stage-1" ? renderEmailHelperHTML() : st.id === "stage-3" ? renderStage3NextBox() : "";
 
     if (state.readMode === "wizard" && Array.isArray(st.steps) && st.steps.length > 1) {

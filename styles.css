@@ -4848,6 +4848,8 @@ a:hover {
   }
   .vault-img-wrap {
     padding: 4px;
+    flex-direction: column;
+    align-items: stretch;
   }
   .vault-img-wrap img,
   .vault-img-wrap.is-mobile img {
@@ -4863,8 +4865,9 @@ a:hover {
   .vault-img-wrap:not(.loading)::after {
     content: "🔍 Нажмите на скриншот для увеличения";
     display: block;
+    width: 100%;
     text-align: right;
-    padding: 5px 6px 2px;
+    padding: 6px 4px 2px;
     color: var(--text-muted);
     font-size: 11px;
     font-weight: 600;
@@ -5418,6 +5421,44 @@ a:hover {
   box-shadow: 0 4px 14px rgba(132, 204, 22, 0.28);
 }
 
+/* Prominent top CTA link inside Stage 1 / Stage 2 / Stage 3 */
+.stage-primary-cta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #e7faee 0%, #f1fde2 100%);
+  border: 1.5px solid #22c55e;
+  box-shadow: 0 6px 18px -10px rgba(21, 128, 61, 0.35);
+}
+[data-theme="dark"] .stage-primary-cta {
+  background: linear-gradient(135deg, rgba(17, 48, 28, 0.96) 0%, rgba(25, 56, 26, 0.92) 100%);
+  border-color: rgba(163, 230, 53, 0.58);
+  box-shadow: 0 8px 22px -10px rgba(132, 204, 22, 0.32);
+}
+.stage-primary-btn {
+  padding: 10px 16px;
+  font-size: 13.5px;
+  font-weight: 800;
+  border-radius: 10px;
+  text-decoration: none;
+  white-space: normal;
+  line-height: 1.28;
+  text-align: center;
+  max-width: 100%;
+  box-shadow: 0 4px 14px rgba(132, 204, 22, 0.28);
+}
+.stage-primary-note {
+  font-size: 12.2px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
 /* Per-stage auto-adapted device hint (green-lime branded, zero awkward wrapping) */
 .stage-device-hint {
   display: flex;
@@ -5539,9 +5580,11 @@ a:hover {
   .ig-card {
     padding: 12px;
   }
-  .ig-secret-btn {
+  .ig-secret-btn,
+  .stage-primary-btn {
     width: 100%;
     justify-content: center;
+    text-align: center;
   }
   .stage-device-hint {
     padding: 10px 12px;
