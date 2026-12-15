@@ -5218,38 +5218,122 @@ a:hover {
   padding: 16px 18px 18px;
 }
 
+.ig-dev-card {
+  margin: 0 !important;
+  background: linear-gradient(145deg, #ecfbf1 0%, #f3fce8 100%) !important;
+  border: 1px solid #b6e3be !important;
+  border-radius: 14px !important;
+  padding: 14px 15px !important;
+}
+[data-theme="dark"] .ig-dev-card {
+  background: linear-gradient(145deg, rgba(16, 42, 26, 0.92) 0%, rgba(22, 48, 25, 0.88) 100%) !important;
+  border: 1px solid rgba(132, 204, 22, 0.34) !important;
+}
+.ig-dev-card .device-tips-title {
+  color: #15803d !important;
+  font-size: 13.5px;
+  font-weight: 800;
+  margin-bottom: 10px;
+}
+[data-theme="dark"] .ig-dev-card .device-tips-title {
+  color: #a3e635 !important;
+}
+.ig-dev-card .device-tips-list {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.4px;
+  line-height: 1.44;
+  color: var(--text-secondary);
+}
+.ig-dev-card .device-tips-list li::marker {
+  color: var(--primary);
+}
+
 .ig-setup-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 9px;
-  margin: 10px 0 12px;
+  gap: 10px;
+  margin: 0;
 }
 .ig-setup-item {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 10px 11px;
-  border-radius: 10px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  gap: 6px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid #c5e8cc;
+  box-shadow: 0 2px 8px rgba(21, 128, 61, 0.06);
+}
+[data-theme="dark"] .ig-setup-item {
+  background: rgba(11, 26, 17, 0.82);
+  border: 1px solid rgba(74, 222, 128, 0.22);
+  box-shadow: inset 0 1px 0 rgba(163, 230, 53, 0.08);
+}
+.ig-setup-item-vpn {
+  border-color: #a3e635;
+}
+[data-theme="dark"] .ig-setup-item-vpn {
+  border-color: rgba(163, 230, 53, 0.36);
+  background: linear-gradient(155deg, rgba(16, 38, 22, 0.9) 0%, rgba(12, 28, 18, 0.88) 100%);
+}
+.ig-setup-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ig-setup-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--primary-soft);
+  border: 1px solid rgba(21, 128, 61, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+[data-theme="dark"] .ig-setup-ico {
+  background: rgba(132, 204, 22, 0.14);
+  border-color: rgba(163, 230, 53, 0.26);
 }
 .ig-setup-k {
-  font-size: 11px;
+  font-size: 11.4px;
   font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: var(--teal-text);
+  letter-spacing: 0.04em;
+  color: #15803d;
+}
+[data-theme="dark"] .ig-setup-k {
+  color: #a3e635;
 }
 .ig-setup-v {
-  font-size: 12.2px;
-  line-height: 1.4;
+  font-size: 12.5px;
+  line-height: 1.42;
   color: var(--text);
-  font-weight: 600;
+  font-weight: 500;
 }
 .ig-setup-link {
-  margin-top: 2px;
-  padding: 0;
-  font-size: 11.8px;
+  margin-top: auto;
+  padding: 4px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+}
+.ig-setup-foot {
+  margin-top: auto;
+  padding-top: 4px;
+  font-size: 11.6px;
+  font-weight: 700;
+  color: #15803d;
+}
+[data-theme="dark"] .ig-setup-foot {
+  color: #86efac;
 }
 
 /* Eye-catching Featured Secret Bonus Card inside "Что входит в ваш доступ" */
@@ -5334,43 +5418,62 @@ a:hover {
   box-shadow: 0 4px 14px rgba(132, 204, 22, 0.28);
 }
 
-/* Per-stage auto-adapted device hint */
+/* Per-stage auto-adapted device hint (green-lime branded, zero awkward wrapping) */
 .stage-device-hint {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 10px 13px;
-  margin-bottom: 12px;
-  border-radius: 11px;
-  background: var(--teal-soft);
-  border: 1px solid var(--teal-border);
-  font-size: 12.6px;
-  line-height: 1.45;
-  color: var(--teal-text);
+  gap: 11px;
+  padding: 11px 14px;
+  margin-bottom: 13px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ecfbf1 0%, #f4fce8 100%);
+  border: 1px solid #b6e3be;
+  border-left: 3.5px solid #16a34a;
 }
 [data-theme="dark"] .stage-device-hint {
-  background: rgba(15, 118, 110, 0.16);
-  border-color: rgba(45, 212, 191, 0.32);
-  color: #ccfbf1;
+  background: linear-gradient(135deg, rgba(16, 42, 26, 0.92) 0%, rgba(22, 48, 25, 0.82) 100%);
+  border-color: rgba(132, 204, 22, 0.28);
+  border-left-color: #a3e635;
 }
-.stage-device-hint-badge {
+.stage-device-hint-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--primary-soft);
+  border: 1px solid rgba(21, 128, 61, 0.22);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  line-height: 1;
   flex-shrink: 0;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--teal-border);
-  font-size: 11.2px;
-  font-weight: 800;
-  color: var(--teal-text);
-  white-space: nowrap;
+  margin-top: 1px;
 }
-[data-theme="dark"] .stage-device-hint-badge {
-  background: rgba(13, 36, 32, 0.85);
-  border-color: rgba(45, 212, 191, 0.38);
-  color: #5eead4;
+[data-theme="dark"] .stage-device-hint-ico {
+  background: rgba(132, 204, 22, 0.16);
+  border-color: rgba(163, 230, 53, 0.34);
+}
+.stage-device-hint-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stage-device-hint-title {
+  font-size: 11.4px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #15803d;
+  line-height: 1.25;
+}
+[data-theme="dark"] .stage-device-hint-title {
+  color: #a3e635;
 }
 .stage-device-hint-text {
-  min-width: 0;
+  font-size: 12.8px;
+  line-height: 1.44;
+  color: var(--text);
 }
 
 /* Personalized VPN banner at the top of Bonuses -> VPN */
@@ -5441,8 +5544,8 @@ a:hover {
     justify-content: center;
   }
   .stage-device-hint {
-    flex-direction: column;
-    gap: 6px;
+    padding: 10px 12px;
+    gap: 10px;
   }
   .vpn-device-banner .btn {
     width: 100%;

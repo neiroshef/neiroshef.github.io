@@ -911,20 +911,20 @@
     const label = dev.shortLabel || dev.label || "";
     return `
       <div class="stage-device-hint">
-        <span class="stage-device-hint-badge">${icon} Под ваш ${escapeHtml(label)}</span>
-        <span class="stage-device-hint-text">${escapeHtml(tip)}</span>
+        <span class="stage-device-hint-ico" aria-hidden="true">${icon}</span>
+        <div class="stage-device-hint-body">
+          <div class="stage-device-hint-title">Настройка под ваш ${escapeHtml(label)}</div>
+          <div class="stage-device-hint-text">${escapeHtml(tip)}</div>
+        </div>
       </div>
     `;
   }
 
   function renderStage2VpnStrip() {
-    const dev = state.core && state.core.deviceGuides && (state.core.deviceGuides[state.device] || state.core.deviceGuides.pc);
-    const setup = dev && dev.arenaSetup;
     const devLabel = state.device === "iphone" ? "для iPhone" : state.device === "android" ? "для Android" : "для ПК";
-    const vpnHint = setup && setup.vpnName ? ` (${escapeHtml(setup.vpnName)})` : "";
     return `
       <div class="vpn-quick-strip">
-        <span>🌐 <strong>Не открывается сайт платформы?</strong> Включите бесплатный VPN ${devLabel}${vpnHint} — настройка занимает 2 минуты.</span>
+        <span>🌐 <strong>Не открывается сайт платформы?</strong> Включите бесплатный VPN ${devLabel} — настройка занимает 2 минуты.</span>
         <button type="button" class="btn btn-vpn btn-sm" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${getDeviceVpnAnchor()}">🛡️ Открыть бесплатный VPN &rarr;</button>
       </div>
     `;
@@ -1069,16 +1069,27 @@
       ? `
         <div class="ig-setup-grid">
           <div class="ig-setup-item">
-            <span class="ig-setup-k">🌐 Рекомендуемый браузер</span>
+            <div class="ig-setup-head">
+              <span class="ig-setup-ico" aria-hidden="true">🌐</span>
+              <span class="ig-setup-k">Браузер</span>
+            </div>
             <span class="ig-setup-v">${escapeHtml(setup.browser)}</span>
+            ${setup.browserNote ? `<span class="ig-setup-foot">${escapeHtml(setup.browserNote)}</span>` : ""}
           </div>
           <div class="ig-setup-item">
-            <span class="ig-setup-k">📧 Почта и подтверждение</span>
+            <div class="ig-setup-head">
+              <span class="ig-setup-ico" aria-hidden="true">📧</span>
+              <span class="ig-setup-k">Почта и вход</span>
+            </div>
             <span class="ig-setup-v">${escapeHtml(setup.mailFlow)}</span>
+            ${setup.mailNote ? `<span class="ig-setup-foot">${escapeHtml(setup.mailNote)}</span>` : ""}
           </div>
-          <div class="ig-setup-item">
-            <span class="ig-setup-k">🛡️ Бесплатный VPN (если сайт не грузится)</span>
-            <span class="ig-setup-v">${escapeHtml(setup.vpnName)}</span>
+          <div class="ig-setup-item ig-setup-item-vpn">
+            <div class="ig-setup-head">
+              <span class="ig-setup-ico" aria-hidden="true">🛡️</span>
+              <span class="ig-setup-k">Бесплатный VPN</span>
+            </div>
+            <span class="ig-setup-v">${escapeHtml(setup.vpnDesc || "")}</span>
             <button type="button" class="ig-card-link ig-setup-link" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${escapeHtml(setup.vpnAnchor || getDeviceVpnAnchor())}">${escapeHtml(setup.vpnBtnLabel || "Открыть инструкцию VPN →")}</button>
           </div>
         </div>
