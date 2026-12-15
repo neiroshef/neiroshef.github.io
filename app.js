@@ -940,8 +940,8 @@
         </div>
         <div class="stage3-next-grid">
           <div class="next-mini-card">
-            <strong>🎨 База 1000 промптов</strong>
-            <p>250 шаблонов для фото, ретуши, портретов и карточек WB/Ozon + 750 для текста и бизнеса.</p>
+            <strong>🎨 База 1100 промптов</strong>
+            <p>250 шаблонов для фото и ретуши, 100 промптов для ИИ-мультиков + 750 для текста, видео и бизнеса.</p>
             <button type="button" class="btn btn-primary btn-sm" data-jump-tab="prompts">Открыть базу &rarr;</button>
           </div>
           <div class="next-mini-card">
@@ -1013,7 +1013,7 @@
                 ? `<button type="button" class="btn btn-primary btn-sm" data-wiz-stage="${st.id}" data-wiz-idx="${idx + 1}">Следующий шаг &rarr;</button>`
                 : nextStage
                 ? `<button type="button" class="btn btn-primary btn-sm" data-finish-stage="${st.id}" data-next-anchor="#${nextStage.id}">✓ Завершить этап и к Этапу ${nextStage.num} &rarr;</button>`
-                : `<button type="button" class="btn btn-primary btn-sm" data-finish-stage="${st.id}" data-jump-tab="prompts">✓ Готово! К 1000 промптам &rarr;</button>`
+                : `<button type="button" class="btn btn-primary btn-sm" data-finish-stage="${st.id}" data-jump-tab="prompts">✓ Готово! К 1100 промптам &rarr;</button>`
             }
           </div>
         </div>
@@ -1179,7 +1179,7 @@
               ${
                 nextStage
                   ? `<a class="btn btn-outline btn-sm" href="#${nextStage.id}">Перейти к Этапу ${nextStage.num} &rarr;</a>`
-                  : `<button type="button" class="btn btn-primary btn-sm" data-jump-tab="prompts">Открыть 1000 готовых промптов &rarr;</button>`
+                  : `<button type="button" class="btn btn-primary btn-sm" data-jump-tab="prompts">Открыть 1100 готовых промптов &rarr;</button>`
               }
             </div>
           </article>
@@ -1485,12 +1485,12 @@
   function renderPromptsTab() {
     const core = state.core;
     const curTheme = document.documentElement.getAttribute("data-theme") || "dark";
-    const fullUrl = `${core.links.promptsBaseUrl}?theme=${curTheme}&v=4`;
+    const fullUrl = `${core.links.promptsBaseUrl}?theme=${curTheme}&v=5`;
     $("#promptsMount").innerHTML = `
       <div class="prompts-bar">
         <div>
-          <h2>Интерактивная база 1000 промптов</h2>
-          <p>Живой конструктор скобок, примеры До/После, подбор моделей и копирование в 1 клик.</p>
+          <h2>Интерактивная база 1100 промптов</h2>
+          <p>Живой конструктор (включая ИИ-мультики), примеры До/После, подбор моделей и копирование в 1 клик.</p>
         </div>
         <div class="prompts-bar-actions">
           <a id="promptsFullLink" class="btn btn-primary btn-sm" href="${escapeHtml(fullUrl)}" target="_blank" rel="noopener noreferrer">Открыть на весь экран &nearr;</a>
@@ -1501,10 +1501,10 @@
       <!-- Native Mobile Hub (avoids mobile cross-origin iframe scaling bugs & double bottom nav) -->
       <div class="prompts-mobile-hub">
         <div class="prompts-mob-hero">
-          <span class="stage-badge">1000 промптов · Работает в РФ без VPN</span>
+          <span class="stage-badge">1100 промптов · Работает в РФ без VPN</span>
           <h3>Открывайте базу на полный экран телефона</h3>
           <p class="rich-p">На смартфоне интерактивная база удобнее всего работает в отдельной полноэкранной вкладке — без двойных панелей меню и с плавным копированием в 1 нажатие.</p>
-          <a class="btn btn-primary btn-lg prompts-mob-cta" href="${escapeHtml(fullUrl)}" target="_blank" rel="noopener noreferrer">🚀 Открыть базу 1000 промптов &nearr;</a>
+          <a class="btn btn-primary btn-lg prompts-mob-cta" href="${escapeHtml(fullUrl)}" target="_blank" rel="noopener noreferrer">🚀 Открыть базу 1100 промптов &nearr;</a>
           <a class="btn btn-outline prompts-mob-pdf" href="${escapeHtml(core.links.pdfUrl)}" target="_blank" rel="noopener noreferrer">📥 Скачать PDF-сборник v2.0 (259 стр.)</a>
         </div>
         <div class="prompts-mob-grid">
@@ -1516,6 +1516,13 @@
             </div>
           </div>
           <div class="prompts-mob-feat">
+            <span class="prompts-mob-ico" aria-hidden="true">🧸</span>
+            <div>
+              <strong>ИИ-мультики и видео-сценарии (150)</strong>
+              <span>100 промптов для ИИ-мультиков (Pixar, Ghibli, пластилин, оживление) + 50 для видео</span>
+            </div>
+          </div>
+          <div class="prompts-mob-feat">
             <span class="prompts-mob-ico" aria-hidden="true">✍️</span>
             <div>
               <strong>Тексты, бизнес, учёба и код (700)</strong>
@@ -1523,17 +1530,10 @@
             </div>
           </div>
           <div class="prompts-mob-feat">
-            <span class="prompts-mob-ico" aria-hidden="true">🎬</span>
-            <div>
-              <strong>Готовые сценарии для видео (50)</strong>
-              <span>Промпты с движением камеры, светом и атмосферным звуком</span>
-            </div>
-          </div>
-          <div class="prompts-mob-feat">
             <span class="prompts-mob-ico" aria-hidden="true">⭐</span>
             <div>
               <strong>Умный поиск, избранное и копирование</strong>
-              <span>Фильтры по 20 категориям, подбор лучших моделей и сохранение любимых промптов</span>
+              <span>Фильтры по 21 категории, подбор лучших моделей и сохранение любимых промптов</span>
             </div>
           </div>
         </div>
@@ -1542,9 +1542,9 @@
       <div class="prompts-frame-wrap">
         <div class="prompts-loader" id="promptsLoader">
           <span class="prompts-spinner" aria-hidden="true"></span>
-          <span>Загрузка базы 1000 промптов…</span>
+          <span>Загрузка базы 1100 промптов…</span>
         </div>
-        <iframe id="promptsIframe" class="prompts-iframe" title="База 1000 промптов НейроШеф" allow="clipboard-write; clipboard-read" loading="lazy"></iframe>
+        <iframe id="promptsIframe" class="prompts-iframe" title="База 1100 промптов НейроШеф" allow="clipboard-write; clipboard-read" loading="lazy"></iframe>
       </div>
     `;
     const iframe = $("#promptsIframe");
