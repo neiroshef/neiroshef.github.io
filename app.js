@@ -13,6 +13,8 @@
   const STORAGE_MODE = "ns_club_readmode_v1";
   const STORAGE_EMAIL = "ns_club_saved_email_v1";
   const STORAGE_BONUS3 = "ns_club_bonus3_v1";
+  const STORAGE_VISITS = "ns_club_visits_v1";
+  const STORAGE_PEAK_DISMISSED = "ns_club_peak_dismissed_v1";
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -54,6 +56,15 @@
     videoLoading: { mobile: false, pc: false },
     videoMode: null,
     webviewDismissed: false,
+    visitCount: 1,
+    visitCounted: false,
+    vipPeakDismissed: (() => {
+      try {
+        return sessionStorage.getItem(STORAGE_PEAK_DISMISSED) === "1";
+      } catch {
+        return false;
+      }
+    })(),
   };
 
   function detectInAppBrowser() {
@@ -374,7 +385,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=45", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=47", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -405,7 +416,7 @@
   const MEDIA_PACK_URLS = {
     pc: "vault-media-pc.enc?v=1",
     mob: "vault-media-mob.enc?v=1",
-    extra: "vault-media-extra.enc?v=2",
+    extra: "vault-media-extra.enc?v=3",
   };
   const MEDIA_PACK_EST_BYTES = {
     pc: 1592000,
@@ -882,10 +893,20 @@
       state.bonusSub = urlSub;
     }
 
+    if (!state.visitCounted) {
+      state.visitCounted = true;
+      const prevVisits = parseInt(loadString(STORAGE_VISITS, "0"), 10) || 0;
+      state.visitCount = prevVisits + 1;
+      try {
+        localStorage.setItem(STORAGE_VISITS, String(state.visitCount));
+      } catch {}
+    }
+
     renderStartTab();
     renderHelpTab();
     renderPromptsTab();
     renderBonusesTab();
+    updateBonusNavBadge();
     initAssistant();
 
     if (urlTab && ["start", "help", "prompts", "bonuses"].includes(urlTab)) {
@@ -1187,9 +1208,23 @@
       })
       .join("");
 
+    const capHints = (core.secretBonus && core.secretBonus.capabilityHints) || [];
     const capsHtml = core.main.capabilities
-      .map(
-        (g, idx) => `
+      .map((g, idx) => {
+        const hint = capHints.find((h) => g.title && h.match && g.title.includes(h.match));
+        const headPillHtml = hint
+          ? `<span class="acc-vip-pill" aria-label="${escapeHtml(hint.pill)}">${escapeHtml(hint.pill)}</span>`
+          : "";
+        const panelHintHtml = hint
+          ? `
+            <div class="cap-vip-strip">
+              <span class="cap-vip-dot" aria-hidden="true">✨</span>
+              <span class="cap-vip-text">${escapeHtml(hint.desc)}</span>
+              <button type="button" class="btn btn-outline btn-xs cap-vip-btn" data-jump-tab="bonuses" data-jump-sub="secret">${escapeHtml(hint.cta)}</button>
+            </div>
+          `
+          : "";
+        return `
           <div class="acc-item ${idx === 0 ? "open" : ""}" data-acc>
             <button type="button" class="acc-trigger" data-acc-toggle>
               <span class="acc-left">
@@ -1197,15 +1232,23 @@
                   <span>${escapeHtml(g.title)}</span>
                 </span>
               </span>
-              <svg class="acc-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+              <span class="acc-right">
+                ${headPillHtml}
+                <svg class="acc-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+              </span>
             </button>
             <div class="acc-panel">
               ${renderBlocksHTML(g.blocks, `cap-${idx}`)}
+              ${panelHintHtml}
             </div>
           </div>
-        `
-      )
+        `;
+      })
       .join("");
+
+    const stage3Done = state.doneStages.has("stage-3");
+    const peakReturnHtml = !stage3Done && state.visitCount >= 2 ? renderVipPeakBannerHtml(core, "return") : "";
+    const peakStage3Html = stage3Done ? renderVipPeakBannerHtml(core, "stage3") : "";
 
     const nextActiveStage = stages.find((s) => !state.doneStages.has(s.id));
     const activeNum = nextActiveStage ? nextActiveStage.num : 0;
@@ -1295,6 +1338,8 @@
         </div>
       </div>
 
+      ${peakReturnHtml}
+
       <section class="intro-panel" id="sec-intro" aria-label="Памятка и состав доступа">
         <div class="intro-panel-head">
           <span class="acc-icon" aria-hidden="true">💡</span>
@@ -1329,6 +1374,8 @@
       }
 
       ${stagesHtml}
+
+      ${peakStage3Html}
 
       <div class="section-block-head" id="sec-caps">
         <h2>Все возможности платформы простыми словами</h2>
@@ -1569,6 +1616,83 @@
     return Boolean(state.bonus3Unlocked);
   }
 
+  function updateBonusNavBadge() {
+    const bonusNavBadge = $("#bonusNavBadge");
+    if (!bonusNavBadge || !state.core || !state.core.secretBonus) return;
+    const opened = isBonus3Open(state.core);
+    bonusNavBadge.textContent = opened ? "✓" : "1";
+    bonusNavBadge.classList.toggle("is-locked", !opened);
+    bonusNavBadge.classList.toggle("is-unlocked", opened);
+    bonusNavBadge.title = opened ? "Полный комплект открыт" : "1 нераскрытый подарок";
+  }
+
+  function renderVipPeakBannerHtml(core, variant) {
+    const pb = core && core.secretBonus && core.secretBonus.peakBanner;
+    if (!pb || isBonus3Open(core) || state.vipPeakDismissed) return "";
+    const isStage3 = variant === "stage3";
+    const badge = isStage3 ? pb.stage3Badge : pb.returnBadge;
+    const title = isStage3 ? pb.stage3Title : pb.returnTitle;
+    const desc = isStage3 ? pb.stage3Desc : pb.returnDesc;
+    return `
+      <aside class="vip-peak-card ${isStage3 ? "is-stage3" : "is-return"}" aria-label="Доступный бонус кабинета">
+        <div class="vip-peak-main">
+          <span class="vip-peak-badge">${escapeHtml(badge)}</span>
+          <div class="vip-peak-title">${escapeHtml(title)}</div>
+          <p class="vip-peak-desc">${escapeHtml(desc)}</p>
+        </div>
+        <div class="vip-peak-actions">
+          <button type="button" class="btn btn-primary btn-sm vip-peak-cta" data-jump-tab="bonuses" data-jump-sub="secret">${escapeHtml(pb.ctaLabel)}</button>
+          <button type="button" class="vip-peak-close" data-dismiss-vip-peak="1" aria-label="Скрыть уведомление" title="Скрыть">&times;</button>
+        </div>
+      </aside>
+    `;
+  }
+
+  function renderKitProgressHtml(core) {
+    const kp = core && core.secretBonus && core.secretBonus.kitProgress;
+    if (!kp || !Array.isArray(kp.items) || !kp.items.length) return "";
+    const opened = isBonus3Open(core);
+    const total = kp.items.length;
+    const done = opened ? total : total - 1;
+    const pct = Math.round((done / total) * 100);
+    const statusTxt = opened ? kp.statusUnlocked : kp.statusLocked;
+
+    const tilesHtml = kp.items
+      .map((item) => {
+        const isLocked = Boolean(item.isSecret) && !opened;
+        const isCurrent = Boolean(item.bonusSub && item.bonusSub === state.bonusSub);
+        const navAttrs = item.jumpTab
+          ? `data-jump-tab="${escapeHtml(item.jumpTab)}"`
+          : `data-bonus-sub="${escapeHtml(item.bonusSub || "secret")}"`;
+        return `
+          <button type="button" class="kit-tile ${isLocked ? "is-locked" : "is-done"} ${isCurrent ? "is-current" : ""}" ${navAttrs}>
+            <span class="kit-tile-ico" aria-hidden="true">${isLocked ? "🔒" : "✓"}</span>
+            <span class="kit-tile-body">
+              <span class="kit-tile-title">${escapeHtml(item.title)}</span>
+              <span class="kit-tile-sub">${escapeHtml(item.sub)}</span>
+            </span>
+            ${isLocked ? `<span class="kit-tile-cta">Открыть →</span>` : ""}
+          </button>
+        `;
+      })
+      .join("");
+
+    return `
+      <section class="kit-progress-card ${opened ? "is-complete" : ""}" aria-label="${escapeHtml(kp.title)}">
+        <div class="kit-progress-head">
+          <div class="kit-progress-title-row">
+            <span class="kit-progress-title">${escapeHtml(kp.title)}</span>
+            <span class="kit-progress-pill ${opened ? "is-complete" : ""}">${escapeHtml(statusTxt)} · ${pct}%</span>
+          </div>
+          <div class="kit-progress-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
+            <div class="kit-progress-fill" style="width:${pct}%"></div>
+          </div>
+        </div>
+        <div class="kit-grid">${tilesHtml}</div>
+      </section>
+    `;
+  }
+
   function renderVaultFigure(imgId, caption) {
     if (!imgId) return "";
     const cap = caption || "";
@@ -1627,6 +1751,38 @@
                 )
                 .join("")}
             </div>
+
+            ${
+              Array.isArray(L.previewGallery) && L.previewGallery.length
+                ? `
+                  <div class="b3-teaser-section">
+                    <div class="b3-teaser-head">
+                      <h3>${escapeHtml(L.previewGalleryTitle || "Примеры реальных работ")}</h3>
+                      <span class="b3-teaser-badge">${escapeHtml(L.previewGalleryBadge || "")}</span>
+                    </div>
+                    <div class="b3-teaser-grid">
+                      ${L.previewGallery
+                        .map(
+                          (item) => `
+                            <article class="b3-teaser-card">
+                              <figure class="b3-teaser-thumb vault-img-wrap loading" data-zoom-cap="${escapeHtml(item.zoomCap || item.title)}">
+                                <img data-vault-img="${escapeHtml(item.imgId)}" alt="${escapeHtml(item.title)}" decoding="async" />
+                                <span class="b3-teaser-cat">${escapeHtml(item.badge)}</span>
+                                <span class="b3-teaser-lock" aria-hidden="true">🔒</span>
+                              </figure>
+                              <div class="b3-teaser-body">
+                                <div class="b3-teaser-title">${escapeHtml(item.title)}</div>
+                                <div class="b3-teaser-desc">${escapeHtml(item.desc)}</div>
+                              </div>
+                            </article>
+                          `
+                        )
+                        .join("")}
+                    </div>
+                  </div>
+                `
+                : ""
+            }
 
             <div class="b3-unlock-box">
               <h3>${escapeHtml(L.unlockTitle)}</h3>
@@ -2258,8 +2414,9 @@
     }
 
     const sb = core.secretBonus;
+    const opened = isBonus3Open(core);
     const sbBtnHtml = sb
-      ? `<button type="button" class="sub-tab-btn sub-tab-secret ${sub === "secret" ? "active" : ""}" data-bonus-sub="secret">${sb.tabIcon} ${escapeHtml(sb.tabLabel)} <span class="b3-tab-state">${isBonus3Open(core) ? "🔓" : "🔒"}</span></button>`
+      ? `<button type="button" class="sub-tab-btn sub-tab-secret ${sub === "secret" ? "active" : ""}" data-bonus-sub="secret">${sb.tabIcon} ${escapeHtml(sb.tabLabel)} <span class="b3-tab-pill ${opened ? "is-open" : "is-locked"}">${opened ? "✓" : "1"}</span></button>`
       : "";
 
     $("#bonusesMount").innerHTML = `
@@ -2267,6 +2424,8 @@
         <h1>VPN, Бонусы и PDF-сборник</h1>
         <p class="club-hero-sub">Все дополнительные материалы и секретные бонусы, доступные в вашем кабинете.</p>
       </div>
+
+      ${renderKitProgressHtml(core)}
 
       <div class="sub-tabs" role="tablist">
         <button type="button" class="sub-tab-btn ${sub === "vpn" ? "active" : ""}" data-bonus-sub="vpn">🛡️ Бесплатный VPN для РФ</button>
@@ -2279,13 +2438,7 @@
     `;
 
     hydrateVaultImages($("#bonusesMount"));
-
-    const bonusNavBadge = $("#bonusNavBadge");
-    if (bonusNavBadge && core.secretBonus) {
-      const opened = isBonus3Open(core);
-      bonusNavBadge.textContent = opened ? "✓" : "🎁";
-      bonusNavBadge.classList.toggle("is-locked", !opened);
-    }
+    updateBonusNavBadge();
   }
 
   // ==================== SMART RUSSIAN NLU CHAT ASSISTANT (PRO OFFLINE ENGINE) ====================
@@ -3329,8 +3482,19 @@
         return;
       }
 
+      const dismissPeakBtn = e.target.closest("[data-dismiss-vip-peak]");
+      if (dismissPeakBtn) {
+        state.vipPeakDismissed = true;
+        try {
+          sessionStorage.setItem(STORAGE_PEAK_DISMISSED, "1");
+        } catch {}
+        const card = dismissPeakBtn.closest(".vip-peak-card");
+        if (card) card.remove();
+        return;
+      }
+
       const accBtn = e.target.closest("[data-acc-toggle]");
-      if (accBtn) {
+      if (accBtn && !e.target.closest("[data-jump-tab]")) {
         const item = accBtn.closest("[data-acc]");
         if (item) item.classList.toggle("open");
         return;
