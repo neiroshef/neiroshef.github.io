@@ -235,6 +235,7 @@
       let activePool = localStorage.getItem(POOL_STORAGE) || (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ? "mobile" : "pc");
       let activeFilter = "issued";
       let searchQuery = "";
+      let showAllRows = false;
       let lastIssued = null;
 
       const $ = s => document.querySelector(s);
@@ -350,7 +351,15 @@
           return true;
         });
 
-        const shown = list.slice(0, 120);
+        // Show newest issued/revoked keys at the very top, and NEVER truncate issued/revoked history!
+        if (activeFilter === "issued" || activeFilter === "revoked") {
+          list.sort((a, b) => b.seq - a.seq);
+        } else {
+          list.sort((a, b) => a.seq - b.seq);
+        }
+
+        const isUncapped = activeFilter === "issued" || activeFilter === "revoked" || showAllRows || Boolean(q);
+        const shown = isUncapped ? list : list.slice(0, 150);
         const tbody = $("#keysTbody");
         if (!shown.length) {
           tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px">Пока нет ключей в этом разделе</td></tr>';
@@ -358,7 +367,7 @@
         }
 
         const labels = { free: ["Свободен", "b-free"], issued: ["Выдан", "b-issued"], revoked: ["Отозван", "b-revoked"], owner: ["Владелец", "b-owner"] };
-        tbody.innerHTML = shown.map(r => {
+        let html = shown.map(r => {
           const [lbl, cls] = labels[r.status] || [r.status, "b-free"];
           const acts = r.role === "owner"
             ? '<button class="btn btn-outline btn-sm" data-copy-code="' + r.code + '">Ключ</button>'
@@ -368,6 +377,14 @@
                 : '<button class="btn btn-danger btn-sm" data-revoke="' + r.code + '">Отозвать</button>');
           return "<tr><td>" + r.seq + '</td><td class="code-cell">' + r.code + '</td><td><span class="badge ' + cls + '">' + lbl + "</span></td><td>" + (r.note || "—") + '</td><td style="color:var(--muted);font-size:12px">' + (r.issuedAt || "—") + '</td><td><div class="row" style="gap:5px">' + acts + "</div></td></tr>";
         }).join("");
+        if (!isUncapped && list.length > shown.length) {
+          html += '<tr><td colspan="6" style="text-align:center;padding:14px"><button type="button" class="btn btn-outline btn-sm" id="showAllKeysBtn">Показать все (' + list.length + ')</button></td></tr>';
+        }
+        tbody.innerHTML = html;
+        const moreBtn = $("#showAllKeysBtn");
+        if (moreBtn) {
+          moreBtn.addEventListener("click", () => { showAllRows = true; render(); });
+        }
       }
 
       $("#toggleEye").addEventListener("click", () => {
@@ -425,6 +442,7 @@
       document.querySelectorAll("#filterTabs .tab").forEach(t => {
         t.addEventListener("click", () => {
           activeFilter = t.dataset.filter;
+          showAllRows = false;
           document.querySelectorAll("#filterTabs .tab").forEach(x => x.classList.toggle("active", x === t));
           render();
         });
