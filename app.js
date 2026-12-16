@@ -385,7 +385,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=50", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=52", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -1123,7 +1123,7 @@
               <span class="ig-setup-k">Бесплатный VPN</span>
             </div>
             <span class="ig-setup-v">${escapeHtml(setup.vpnDesc || "")}</span>
-            <button type="button" class="ig-card-link ig-setup-link" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${escapeHtml(setup.vpnAnchor || getDeviceVpnAnchor())}">${escapeHtml(setup.vpnBtnLabel || "Открыть инструкцию VPN →")}</button>
+            <button type="button" class="ig-card-link ig-setup-link" data-jump-tab="bonuses" data-jump-sub="vpn" data-jump-anchor="${escapeHtml(setup.vpnAnchor || getDeviceVpnAnchor())}">${escapeHtml(setup.vpnBtnLabel || "Открыть VPN →")}</button>
           </div>
         </div>
       `
@@ -2365,7 +2365,7 @@
               <span class="vpn-device-banner-tag">✓ Подобрано для вашего устройства: ${escapeHtml(devGuide.shortLabel || devGuide.label)}</span>
               <p>${escapeHtml(vpnSetup.vpnBannerDesc || "")}</p>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" data-scroll-to="#${escapeHtml(vpnSetup.vpnAnchor || getDeviceVpnAnchor())}">${escapeHtml(vpnSetup.vpnBtnLabel || "Перейти к инструкции ↓")}</button>
+            <button type="button" class="btn btn-primary btn-sm" data-scroll-to="#${escapeHtml(vpnSetup.vpnAnchor || getDeviceVpnAnchor())}">${escapeHtml(vpnSetup.vpnBtnLabel || "Перейти к VPN ↓")}</button>
           </div>
         `
         : "";
@@ -2373,7 +2373,7 @@
         <article class="stage-card">
           <div class="stage-head">
             <div>
-              <span class="stage-badge">Инструкция · Бесплатный VPN</span>
+              <span class="stage-badge">Бесплатный VPN</span>
               <h2>${escapeHtml(core.vpn.title)}</h2>
               <p class="stage-sub">Рабочие бесплатные способы для Android, iPhone, Windows и Mac (включая обход белых списков).</p>
             </div>
