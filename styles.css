@@ -5605,19 +5605,26 @@ a:hover {
    VIP Discovery Suite (Zero-Clutter Top-Tier WebUI · Dark & Light Themes)
    ========================================================================== */
 
-/* 1. Unread Gift Counter Badge (Top Nav & Sub-tab) */
+/* 1. Sleek Native Emerald-Lime Indicators (Top Nav & Sub-tab) */
 .nav-bonus-pill.is-locked {
-  min-width: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: 18px;
-  padding: 0 5px;
-  font-size: 11px;
+  padding: 0 7px;
+  font-size: 10px;
   font-weight: 800;
-  background: #f59e0b;
-  color: #1c1002;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.24);
+  letter-spacing: 0.05em;
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  border: 1px solid var(--accent-border);
+  box-shadow: none;
 }
 
 .nav-bonus-pill.is-unlocked {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
@@ -5629,40 +5636,50 @@ a:hover {
 }
 
 .nav-btn.active .nav-bonus-pill.is-locked {
-  background: #fbbf24;
-  color: #1c1002;
-  box-shadow: none;
+  background: var(--primary);
+  color: var(--primary-fg);
+  border-color: transparent;
 }
 
-.b3-tab-pill {
+.b3-tab-dot {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  margin-left: 5px;
+  flex-shrink: 0;
+  margin-left: 2px;
+}
+
+.b3-tab-dot.is-locked {
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
-  font-size: 11px;
+  background: var(--primary);
+  box-shadow: 0 0 0 3px rgba(132, 204, 22, 0.22);
+}
+
+[data-theme="light"] .b3-tab-dot.is-locked {
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.16);
+}
+
+.sub-tab-btn.active .b3-tab-dot.is-locked {
+  background: var(--primary-fg);
+  box-shadow: 0 0 0 3px rgba(7, 20, 9, 0.18);
+}
+
+[data-theme="light"] .sub-tab-btn.active .b3-tab-dot.is-locked {
+  background: #bef264;
+  box-shadow: 0 0 0 3px rgba(190, 242, 100, 0.26);
+}
+
+.b3-tab-dot.is-open {
+  font-size: 12px;
   font-weight: 800;
   line-height: 1;
-}
-
-.b3-tab-pill.is-locked {
-  background: #f59e0b;
-  color: #1c1002;
-}
-
-.b3-tab-pill.is-open {
-  background: var(--primary-soft);
   color: var(--primary-text);
-  border: 1px solid var(--accent-border);
 }
 
-.sub-tab-btn.active .b3-tab-pill.is-open {
-  background: rgba(255, 255, 255, 0.22);
+.sub-tab-btn.active .b3-tab-dot.is-open {
   color: currentColor;
-  border-color: transparent;
 }
 
 /* 2. Ultra-Clean 1-Line Kit Progress Strip (3 of 4 -> 4 of 4) */
@@ -6154,16 +6171,22 @@ a:hover {
     position: relative;
   }
   .nav-btn .nav-bonus-pill.is-locked {
-    display: inline-flex;
+    display: block;
     position: absolute;
-    top: 3px;
-    right: calc(50% - 22px);
-    min-width: 16px;
-    height: 16px;
-    padding: 0 4px;
-    font-size: 10px;
+    top: 4px;
+    right: calc(50% - 17px);
+    width: 8px;
+    height: 8px;
+    min-width: 8px;
+    padding: 0;
     margin: 0;
-    box-shadow: 0 0 0 2px var(--surface);
+    font-size: 0;
+    color: transparent;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--primary);
+    border: 1.5px solid var(--surface);
+    box-shadow: none;
   }
 }
 

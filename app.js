@@ -385,7 +385,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=49", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=50", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -1619,11 +1619,13 @@
   function updateBonusNavBadge() {
     const bonusNavBadge = $("#bonusNavBadge");
     if (!bonusNavBadge || !state.core || !state.core.secretBonus) return;
+    const sb = state.core.secretBonus;
     const opened = isBonus3Open(state.core);
-    bonusNavBadge.textContent = opened ? "✓" : "1";
+    bonusNavBadge.hidden = false;
+    bonusNavBadge.textContent = opened ? "✓" : (sb.navBadgeLocked || "+1");
     bonusNavBadge.classList.toggle("is-locked", !opened);
     bonusNavBadge.classList.toggle("is-unlocked", opened);
-    bonusNavBadge.title = opened ? "Полный комплект открыт" : "1 нераскрытый подарок";
+    bonusNavBadge.title = opened ? "Полный комплект открыт" : "Доступен бесплатный VIP-раздел";
   }
 
   function renderVipPeakBannerHtml(core, variant) {
@@ -2401,7 +2403,7 @@
     const sb = core.secretBonus;
     const opened = isBonus3Open(core);
     const sbBtnHtml = sb
-      ? `<button type="button" class="sub-tab-btn sub-tab-secret ${sub === "secret" ? "active" : ""}" data-bonus-sub="secret">${sb.tabIcon} ${escapeHtml(sb.tabLabel)} <span class="b3-tab-pill ${opened ? "is-open" : "is-locked"}">${opened ? "✓" : "1"}</span></button>`
+      ? `<button type="button" class="sub-tab-btn sub-tab-secret ${sub === "secret" ? "active" : ""}" data-bonus-sub="secret">${sb.tabIcon} ${escapeHtml(sb.tabLabel)} <span class="b3-tab-dot ${opened ? "is-open" : "is-locked"}" aria-hidden="true">${opened ? "✓" : ""}</span></button>`
       : "";
 
     $("#bonusesMount").innerHTML = `
