@@ -385,7 +385,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=47", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=48", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -1656,40 +1656,25 @@
     const done = opened ? total : total - 1;
     const pct = Math.round((done / total) * 100);
     const statusTxt = opened ? kp.statusUnlocked : kp.statusLocked;
+    const onSecret = state.bonusSub === "secret";
 
-    const tilesHtml = kp.items
-      .map((item) => {
-        const isLocked = Boolean(item.isSecret) && !opened;
-        const isCurrent = Boolean(item.bonusSub && item.bonusSub === state.bonusSub);
-        const navAttrs = item.jumpTab
-          ? `data-jump-tab="${escapeHtml(item.jumpTab)}"`
-          : `data-bonus-sub="${escapeHtml(item.bonusSub || "secret")}"`;
-        return `
-          <button type="button" class="kit-tile ${isLocked ? "is-locked" : "is-done"} ${isCurrent ? "is-current" : ""}" ${navAttrs}>
-            <span class="kit-tile-ico" aria-hidden="true">${isLocked ? "🔒" : "✓"}</span>
-            <span class="kit-tile-body">
-              <span class="kit-tile-title">${escapeHtml(item.title)}</span>
-              <span class="kit-tile-sub">${escapeHtml(item.sub)}</span>
-            </span>
-            ${isLocked ? `<span class="kit-tile-cta">Открыть →</span>` : ""}
-          </button>
-        `;
-      })
-      .join("");
+    const rightAction = opened
+      ? `<span class="kit-strip-done">✓ Всё открыто</span>`
+      : onSecret
+      ? `<button type="button" class="kit-strip-link" data-scroll-to="#secretBonusForm">Ввести код ↓</button>`
+      : `<button type="button" class="kit-strip-link" data-bonus-sub="secret">🔒 Открыть VIP →</button>`;
 
     return `
-      <section class="kit-progress-card ${opened ? "is-complete" : ""}" aria-label="${escapeHtml(kp.title)}">
-        <div class="kit-progress-head">
-          <div class="kit-progress-title-row">
-            <span class="kit-progress-title">${escapeHtml(kp.title)}</span>
-            <span class="kit-progress-pill ${opened ? "is-complete" : ""}">${escapeHtml(statusTxt)} · ${pct}%</span>
-          </div>
-          <div class="kit-progress-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
-            <div class="kit-progress-fill" style="width:${pct}%"></div>
-          </div>
+      <div class="kit-strip ${opened ? "is-complete" : ""}" aria-label="${escapeHtml(kp.title)}">
+        <div class="kit-strip-info">
+          <span class="kit-strip-label">${escapeHtml(kp.title)}:</span>
+          <span class="kit-strip-pill ${opened ? "is-complete" : ""}">${escapeHtml(statusTxt)} · ${pct}%</span>
         </div>
-        <div class="kit-grid">${tilesHtml}</div>
-      </section>
+        <div class="kit-strip-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
+          <div class="kit-strip-fill" style="width:${pct}%"></div>
+        </div>
+        ${rightAction}
+      </div>
     `;
   }
 
@@ -2428,9 +2413,9 @@
       ${renderKitProgressHtml(core)}
 
       <div class="sub-tabs" role="tablist">
-        <button type="button" class="sub-tab-btn ${sub === "vpn" ? "active" : ""}" data-bonus-sub="vpn">🛡️ Бесплатный VPN для РФ</button>
+        <button type="button" class="sub-tab-btn ${sub === "vpn" ? "active" : ""}" data-bonus-sub="vpn">🛡️ Бесплатный VPN</button>
         <button type="button" class="sub-tab-btn ${sub === "flow" ? "active" : ""}" data-bonus-sub="flow">${escapeHtml((core.flow && core.flow.tabLabel) || "🎬 Видео и фото")}</button>
-        <button type="button" class="sub-tab-btn ${sub === "pdf" ? "active" : ""}" data-bonus-sub="pdf">📘 PDF 1000 промптов v2.0</button>
+        <button type="button" class="sub-tab-btn ${sub === "pdf" ? "active" : ""}" data-bonus-sub="pdf">📘 PDF 1000 промптов</button>
         ${sbBtnHtml}
       </div>
 
@@ -3253,7 +3238,14 @@
     $("#brandHome").addEventListener("click", () => switchTab("start"));
 
     $$(".nav-btn").forEach((btn) => {
-      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      btn.addEventListener("click", () => {
+        const targetTab = btn.dataset.tab;
+        if (targetTab === "bonuses" && state.bonusSub === "secret" && state.core && !isBonus3Open(state.core)) {
+          state.bonusSub = "vpn";
+          renderBonusesTab();
+        }
+        switchTab(targetTab);
+      });
     });
 
     $("#lightboxClose").addEventListener("click", closeLightbox);
