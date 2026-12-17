@@ -391,7 +391,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=58", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=59", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -959,28 +959,49 @@
 
   function renderStage3NextBox() {
     const core = state.core;
+    const sc = core && core.secretBonus && core.secretBonus.stage3Card;
+    const vipOpen = isBonus3Open(core);
+    const vipCardHtml = sc
+      ? `
+          <div class="next-mini-card is-vip ${vipOpen ? "is-unlocked" : ""}">
+            <div class="next-mini-head">
+              <strong>${escapeHtml(sc.title)}</strong>
+              <span class="next-vip-pill ${vipOpen ? "is-unlocked" : ""}">${escapeHtml(vipOpen ? sc.pillUnlocked : sc.pillLocked)}</span>
+            </div>
+            <p>${escapeHtml(vipOpen ? sc.descUnlocked : sc.descLocked)}</p>
+            <button type="button" class="btn ${vipOpen ? "btn-outline" : "btn-primary"} btn-sm" data-jump-tab="bonuses" data-jump-sub="secret">${escapeHtml(vipOpen ? sc.ctaUnlocked : sc.ctaLocked)}</button>
+          </div>
+        `
+      : "";
     return `
       <div class="stage3-next-box">
         <div class="stage3-next-head">
           <h3>🎁 Ваши бонусы уже открыты в этом кабинете</h3>
-          <p>Не нужно придумывать запросы с нуля — выберите готовые промпты или загляните на бонусную платформу для фото и видео:</p>
+          <p>Не нужно придумывать запросы с нуля — загляните в готовые промпты и дополнительные ИИ-платформы:</p>
         </div>
         <div class="stage3-next-grid">
           <div class="next-mini-card">
-            <strong>🎨 База 1100 промптов</strong>
-            <p>250 шаблонов для фото и ретуши, 100 промптов для ИИ-мультиков + 750 для текста, видео и бизнеса.</p>
-            <button type="button" class="btn btn-primary btn-sm" data-jump-tab="prompts">Открыть базу &rarr;</button>
+            <div class="next-mini-head">
+              <strong>🎨 База 1100 промптов</strong>
+            </div>
+            <p>250 шаблонов для фото и ретуши, 100 промптов для ИИ-мультиков + 750 для текста, видео и бизнеса + конструктор.</p>
+            <button type="button" class="btn ${vipOpen || !sc ? "btn-primary" : "btn-outline"} btn-sm" data-jump-tab="prompts">Открыть базу &rarr;</button>
           </div>
           <div class="next-mini-card">
-            <strong>🍌 Бонусная платформа</strong>
-            <p>Безлимитные фото и ретушь + ролики со звуком с простым обходом из РФ.</p>
+            <div class="next-mini-head">
+              <strong>🍌 Бонусная студия</strong>
+            </div>
+            <p>Новейшие фото и ретушь + видеоролики со звуком с простым бесплатным обходом из РФ.</p>
             <button type="button" class="btn btn-outline btn-sm" data-jump-tab="bonuses" data-jump-sub="flow">Открыть гайд &rarr;</button>
           </div>
           <div class="next-mini-card">
-            <strong>📘 PDF-сборник v2.0</strong>
-            <p>259 страниц с примерами «До / После», оглавлением и таблицей лучших моделей.</p>
+            <div class="next-mini-head">
+              <strong>📘 PDF-сборник v2.0</strong>
+            </div>
+            <p>259 страниц с примерами «До / После», оглавлением и таблицей лучших моделей — можно скачать навсегда.</p>
             <a class="btn btn-outline btn-sm" href="${escapeHtml(core.links.pdfUrl)}" target="_blank" rel="noopener noreferrer">Скачать PDF &nearr;</a>
           </div>
+          ${vipCardHtml}
         </div>
       </div>
     `;
