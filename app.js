@@ -391,7 +391,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=56", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=57", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -997,13 +997,42 @@
     `;
   }
 
+  function renderStageCriticalRules(st) {
+    const cr = st && st.criticalRules;
+    if (!cr || !Array.isArray(cr.items) || !cr.items.length) return "";
+    return `
+      <div class="stage-rules-card" role="note" aria-label="${escapeHtml(cr.title)}">
+        <div class="stage-rules-head">
+          <span class="stage-rules-badge">${escapeHtml(cr.badge)}</span>
+          <h3 class="stage-rules-title">${escapeHtml(cr.title)}</h3>
+        </div>
+        <div class="stage-rules-grid">
+          ${cr.items
+            .map(
+              (item) => `
+                <div class="stage-rule-item">
+                  <span class="stage-rule-ico" aria-hidden="true">${item.icon}</span>
+                  <div class="stage-rule-body">
+                    <div class="stage-rule-title">${escapeHtml(item.title)}</div>
+                    <div class="stage-rule-desc">${item.desc}</div>
+                  </div>
+                </div>
+              `
+            )
+            .join("")}
+        </div>
+      </div>
+    `;
+  }
+
   function renderStageBodyHTML(st, nextStage) {
     const primaryCta = renderStagePrimaryAction(st);
+    const rulesCard = renderStageCriticalRules(st);
     const extraTop =
       st.id === "stage-1"
-        ? `${primaryCta}${renderStageDeviceHint("stage-1")}`
+        ? `${primaryCta}${rulesCard}${renderStageDeviceHint("stage-1")}`
         : st.id === "stage-2"
-        ? `${primaryCta}${renderStageDeviceHint("stage-2")}${renderSavedEmailQuickBar()}${renderStage2VpnStrip()}`
+        ? `${primaryCta}${rulesCard}${renderStageDeviceHint("stage-2")}${renderSavedEmailQuickBar()}${renderStage2VpnStrip()}`
         : primaryCta;
     const extraBottom = st.id === "stage-1" ? renderEmailHelperHTML() : st.id === "stage-3" ? renderStage3NextBox() : "";
 

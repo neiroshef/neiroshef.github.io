@@ -6490,3 +6490,159 @@ html[data-theme="dark"] body > jdiv [class*="button__"][class*="__outline__"]:ho
 html[data-theme="dark"] body > jdiv [class*="chatCopyright__"] [class*="link__"] {
   color: #8aa896 !important;
 }
+
+/* 8. High-Impact Organic Stage Critical Rules Card (Stage 1 & Stage 2) */
+.stage-rules-card {
+  margin: 0 0 14px;
+  padding: 16px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.11) 0%, rgba(245, 158, 11, 0.035) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .stage-rules-card {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.09) 0%, rgba(254, 243, 199, 0.42) 100%);
+  border-color: rgba(217, 119, 6, 0.32);
+  box-shadow: 0 4px 14px rgba(180, 83, 9, 0.06);
+}
+
+.stage-rules-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.stage-rules-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.36);
+  color: #fbbf24;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+[data-theme="light"] .stage-rules-badge {
+  background: rgba(217, 119, 6, 0.12);
+  border-color: rgba(217, 119, 6, 0.32);
+  color: #b45309;
+}
+
+.stage-rules-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.stage-rules-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.stage-rule-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: rgba(13, 24, 18, 0.68);
+  border: 1px solid rgba(245, 158, 11, 0.2);
+  min-width: 0;
+}
+
+[data-theme="light"] .stage-rule-item {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(217, 119, 6, 0.2);
+}
+
+.stage-rule-ico {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 9px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.26);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+
+[data-theme="light"] .stage-rule-ico {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(217, 119, 6, 0.24);
+}
+
+.stage-rule-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stage-rule-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.32;
+  color: var(--text);
+}
+
+.stage-rule-desc {
+  font-size: 12.6px;
+  line-height: 1.48;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.stage-rule-desc strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.stage-rule-desc code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(245, 158, 11, 0.13);
+  color: #fcd34d;
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+[data-theme="light"] .stage-rule-desc code {
+  background: rgba(217, 119, 6, 0.11);
+  color: #92400e;
+}
+
+@media (max-width: 780px) {
+  .stage-rules-card {
+    padding: 14px 12px;
+    border-radius: 14px;
+  }
+  .stage-rules-title {
+    font-size: 14.5px;
+  }
+  .stage-rules-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .stage-rule-item {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 11px;
+  }
+  .stage-rule-ico {
+    margin-top: 1px;
+  }
+}
