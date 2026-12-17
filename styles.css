@@ -3585,9 +3585,22 @@ a:hover {
 }
 
 .b3-unlock-box h3 {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   font-size: 17px;
   color: var(--text);
+  text-align: center;
+}
+
+.b3-gold-stars {
+  color: #fbbf24;
+  font-size: 0.85em;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  vertical-align: 0.04em;
+}
+
+[data-theme="light"] .b3-gold-stars {
+  color: #d97706;
 }
 
 .b3-unlock-steps {
@@ -6231,6 +6244,13 @@ a:hover {
 .b3-livechat-btn.is-busy {
   opacity: 0.92;
   cursor: wait;
+}
+
+@media (max-width: 440px) {
+  .b3-livechat-btn {
+    font-size: 13.5px;
+    padding: 13px 10px;
+  }
 }
 
 .b3-livechat-spin {
