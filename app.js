@@ -391,7 +391,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=54", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=55", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -1782,7 +1782,7 @@
               <ol class="b3-unlock-steps">
                 ${L.unlockSteps.map((s) => `<li>${s}</li>`).join("")}
               </ol>
-              <p class="b3-unlock-note">${escapeHtml(L.unlockNote)}</p>
+              ${L.unlockNote ? `<p class="b3-unlock-note">${escapeHtml(L.unlockNote)}</p>` : ""}
 
               ${
                 sb.liveChat && sb.liveChat.scriptUrl
@@ -1798,7 +1798,7 @@
                   : ""
               }
 
-              <div class="b3-unlock-divider"><span>Уже получили код от Дмитрия? Введите его ниже</span></div>
+              <div class="b3-unlock-divider"><span>Есть код? Введите ниже</span></div>
 
               <form id="secretBonusForm" class="b3-code-form" novalidate>
                 <input
