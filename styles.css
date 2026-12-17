@@ -6310,6 +6310,8 @@ html[data-theme="dark"] body > jdiv [class*="__light__"] {
   --jv-text-tertiary-inverse: #8aa896 !important;
   --jv-text-primary-inverse: #ffffff !important;
   --jv-text-secondary-inverse: rgba(255, 255, 255, 0.86) !important;
+  --jv-proactive-message-background: #1a2e22 !important;
+  --jv-proactive-message-color: #edf7f0 !important;
   --jv-button-outlined-fill-default: #14241b !important;
   --jv-button-outlined-fill-hover: #1c3326 !important;
   --jv-button-outlined-fill-active: #0c1610 !important;
@@ -6324,7 +6326,7 @@ html[data-theme="dark"] body > jdiv [class*="__light__"] {
   --jv-bubble-icon-color: #edf7f0 !important;
   --jv-grayscale-5: #121f18 !important;
   --jv-grayscale-10: #15241c !important;
-  --jv-grayscale-15: #182a20 !important;
+  --jv-grayscale-15: #1a2e22 !important;
   --jv-grayscale-20: #1d3226 !important;
   --jv-grayscale-25: #243c2e !important;
   --jv-grayscale-30: #2e4a39 !important;
@@ -6341,8 +6343,20 @@ html[data-theme="dark"] body > jdiv [class*="mobile__"] {
   background-color: #0f1a14 !important;
 }
 
+/* Remove white-masked decorative leaf corner & round header cleanly */
+html[data-theme="dark"] body > jdiv [class*="leaf__"] {
+  display: none !important;
+}
+
 html[data-theme="dark"] body > jdiv [class*="headerBox__"] {
   background-image: linear-gradient(135deg, #15803d 0%, #0f2e1d 100%) !important;
+  border-top-left-radius: 12px !important;
+  border-top-right-radius: 12px !important;
+}
+
+html[data-theme="dark"] body > jdiv [class*="headerBox__"][class*="__mobile__"] {
+  border-top-left-radius: 0 !important;
+  border-top-right-radius: 0 !important;
 }
 
 html[data-theme="dark"] body > jdiv [class*="headerBox__"] [class*="agentName__"],
@@ -6363,7 +6377,62 @@ html[data-theme="dark"] body > jdiv [class*="pattern__"] {
 }
 
 html[data-theme="dark"] body > jdiv [class*="bodyWrap__"] {
+  border-top-left-radius: 12px !important;
+  border-top-right-radius: 12px !important;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.62), 0 0 0 1px #243b2e !important;
+}
+
+/* Incoming operator messages — override hardcoded #222d38 !important in widget CSS */
+html[data-theme="dark"] body > jdiv [class*="__agent__"] [class*="message__"],
+html[data-theme="dark"] body > jdiv [class*="__agent__"] [class*="__proactive__"] {
+  background-color: #1d3326 !important;
+  color: #edf7f0 !important;
+}
+
+html[data-theme="dark"] body > jdiv [class*="__agent__"] [class*="message__"] [class*="text__"],
+html[data-theme="dark"] body > jdiv [class*="__agent__"] [class*="message__"] [class*="textWrap__"],
+html[data-theme="dark"] body > jdiv [class*="__agent__"] [class*="message__"] strong,
+html[data-theme="dark"] body > jdiv [class*="__agent__"] [class*="message__"] em,
+html[data-theme="dark"] body > jdiv [class*="__agent__"] [class*="message__"] span,
+html[data-theme="dark"] body > jdiv [class*="__agent__"] [class*="__proactive__"] [class*="text__"],
+html[data-theme="dark"] body > jdiv [class*="infoText__"],
+html[data-theme="dark"] body > jdiv [class*="menu__"] [class*="menuItem__"] a {
+  color: #edf7f0 !important;
+}
+
+html[data-theme="dark"] body > jdiv [class*="__agent__"] [class*="message__"] a,
+html[data-theme="dark"] body > jdiv [class*="__agent__"] [class*="message__"] a [class*="text__"],
+html[data-theme="dark"] body > jdiv [class*="_agent__"] a {
+  color: #86efac !important;
+  text-decoration: underline !important;
+}
+
+html[data-theme="dark"] body > jdiv [class*="__agent__"] [class*="message__"] [class*="time__"] {
+  color: #93b39f !important;
+}
+
+/* Outgoing visitor messages — keep crisp white on emerald green (including strong/em) */
+html[data-theme="dark"] body > jdiv [class*="__client__"] [class*="message__"],
+html[data-theme="dark"] body > jdiv [class*="_client__"] {
+  background-color: #16a34a !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] body > jdiv [class*="__client__"] [class*="message__"] [class*="text__"],
+html[data-theme="dark"] body > jdiv [class*="__client__"] [class*="message__"] [class*="textWrap__"],
+html[data-theme="dark"] body > jdiv [class*="__client__"] [class*="message__"] strong,
+html[data-theme="dark"] body > jdiv [class*="__client__"] [class*="message__"] em,
+html[data-theme="dark"] body > jdiv [class*="__client__"] [class*="message__"] a,
+html[data-theme="dark"] body > jdiv [class*="_client__"] * {
+  color: #ffffff !important;
+}
+
+/* Menus, cards & popups inside widget */
+html[data-theme="dark"] body > jdiv [class*="menu__"],
+html[data-theme="dark"] body > jdiv [class*="form__"] {
+  background-color: #14241b !important;
+  border-color: #264232 !important;
+  color: #edf7f0 !important;
 }
 
 html[data-theme="dark"] body > jdiv [class*="input__"] {
@@ -6400,17 +6469,4 @@ html[data-theme="dark"] body > jdiv [class*="button__"][class*="__outline__"]:ho
 
 html[data-theme="dark"] body > jdiv [class*="chatCopyright__"] [class*="link__"] {
   color: #8aa896 !important;
-}
-
-html[data-theme="dark"] body > jdiv [class*="chatCopyright__"] svg {
-  filter: brightness(0) invert(0.75);
-}
-
-html[data-theme="dark"] body > jdiv [class*="_client__"] {
-  background-color: #16a34a !important;
-  color: #ffffff !important;
-}
-
-html[data-theme="dark"] body > jdiv [class*="_client__"] * {
-  color: #ffffff !important;
 }
