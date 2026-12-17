@@ -52,6 +52,12 @@
     assistantOpen: false,
     assistantIdx: null,
     assistantInited: false,
+    liveChatOpen: false,
+    liveChatReady: false,
+    liveChatLoading: false,
+    liveChatPendingOpen: false,
+    liveChatOpenedOnce: false,
+    liveChatLoadedAt: 0,
     videoUrls: { mobile: null, pc: null },
     videoLoading: { mobile: false, pc: false },
     videoMode: null,
@@ -385,7 +391,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=52", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=54", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -1663,7 +1669,7 @@
     const rightAction = opened
       ? `<span class="kit-strip-done">✓ Всё открыто</span>`
       : onSecret
-      ? `<button type="button" class="kit-strip-link" data-scroll-to="#secretBonusForm">Ввести код ↓</button>`
+      ? `<button type="button" class="kit-strip-link" data-scroll-to="#secretBonusUnlockBox">Получить код ↓</button>`
       : `<button type="button" class="kit-strip-link" data-bonus-sub="secret">🔒 Открыть VIP →</button>`;
 
     return `
@@ -1771,12 +1777,28 @@
                 : ""
             }
 
-            <div class="b3-unlock-box">
+            <div class="b3-unlock-box" id="secretBonusUnlockBox">
               <h3>${escapeHtml(L.unlockTitle)}</h3>
               <ol class="b3-unlock-steps">
                 ${L.unlockSteps.map((s) => `<li>${s}</li>`).join("")}
               </ol>
               <p class="b3-unlock-note">${escapeHtml(L.unlockNote)}</p>
+
+              ${
+                sb.liveChat && sb.liveChat.scriptUrl
+                  ? `
+                    <div class="b3-livechat-box">
+                      <button type="button" id="openLiveChatBtn" class="btn btn-primary b3-livechat-btn">
+                        <span>${escapeHtml(sb.liveChat.btnLabel || "💬 Написать Дмитрию за VIP-кодом")}</span>
+                      </button>
+                      ${sb.liveChat.btnHint ? `<p class="b3-livechat-hint">${escapeHtml(sb.liveChat.btnHint)}</p>` : ""}
+                      <div id="liveChatError" class="gate-error" role="alert" hidden></div>
+                    </div>
+                  `
+                  : ""
+              }
+
+              <div class="b3-unlock-divider"><span>Уже получили код от Дмитрия? Введите его ниже</span></div>
 
               <form id="secretBonusForm" class="b3-code-form" novalidate>
                 <input
@@ -1790,7 +1812,7 @@
                   placeholder="${escapeHtml(L.inputPlaceholder)}"
                   required
                 />
-                <button type="submit" class="btn btn-primary">${escapeHtml(L.submitLabel)}</button>
+                <button type="submit" class="btn btn-outline b3-code-submit">${escapeHtml(L.submitLabel)}</button>
               </form>
               <div id="secretBonusError" class="gate-error" role="alert" hidden></div>
             </div>
@@ -2829,10 +2851,158 @@
     }
   }
 
+  function setLiveChatOpen(open) {
+    state.liveChatOpen = Boolean(open);
+    document.body.classList.toggle("live-chat-open", state.liveChatOpen);
+    if (state.liveChatOpen) {
+      state.liveChatOpenedOnce = true;
+      if (state.assistantOpen) setAssistantOpen(false);
+    }
+    syncAssistantFabVisibility();
+  }
+
+  function closeLiveChatIfOpen() {
+    if (!state.liveChatOpen) return;
+    try {
+      if (window.jivo_api && typeof window.jivo_api.close === "function") {
+        window.jivo_api.close();
+      }
+    } catch {}
+    setLiveChatOpen(false);
+  }
+
+  function configureLiveChatVisitor() {
+    const api = window.jivo_api;
+    if (!api) return;
+    const keyLabel = state.activeKey || "Покупатель";
+    try {
+      if (typeof api.setWidgetColor === "function") {
+        api.setWidgetColor("#15803d", "#ffffff");
+      }
+      if (typeof api.setContactInfo === "function") {
+        api.setContactInfo({
+          name: `Ключ ${keyLabel}`,
+          description: `Личный кабинет НейроШеф · ключ ${keyLabel}`,
+        });
+      }
+      if (typeof api.setCustomData === "function") {
+        api.setCustomData([
+          { title: "Ключ кабинета", content: keyLabel },
+          { title: "Раздел", content: "Секретный бонус (VIP)" },
+        ]);
+      }
+    } catch {}
+  }
+
+  function invokeLiveChatOpen() {
+    const api = window.jivo_api;
+    if (!api || typeof api.open !== "function") return false;
+    setLiveChatOpen(true);
+    try {
+      const res = api.open({ start: "chat" });
+      if (res && res.result === "fail") {
+        api.open();
+      }
+    } catch {
+      try {
+        api.open();
+      } catch {}
+    }
+    return true;
+  }
+
+  function openLiveChat(btn) {
+    const sb = state.core && state.core.secretBonus;
+    const lc = sb && sb.liveChat;
+    if (!lc || !lc.scriptUrl) return;
+    const errEl = $("#liveChatError");
+    if (errEl) errEl.hidden = true;
+    if (state.assistantOpen) setAssistantOpen(false);
+
+    if (state.liveChatReady && window.jivo_api) {
+      configureLiveChatVisitor();
+      invokeLiveChatOpen();
+      return;
+    }
+
+    const restoreBtn = () => {
+      const curBtn = $("#openLiveChatBtn") || btn;
+      if (!curBtn) return;
+      curBtn.disabled = false;
+      curBtn.classList.remove("is-busy");
+      curBtn.innerHTML = `<span>${escapeHtml(lc.btnLabel || "💬 Написать Дмитрию за VIP-кодом")}</span>`;
+    };
+
+    const showErr = () => {
+      state.liveChatLoading = false;
+      state.liveChatPendingOpen = false;
+      restoreBtn();
+      const curErr = $("#liveChatError");
+      if (curErr) {
+        curErr.textContent = lc.errorMsg || "Не удалось загрузить чат. Отключите блокировщик рекламы и попробуйте снова.";
+        curErr.hidden = false;
+      }
+    };
+
+    state.liveChatPendingOpen = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add("is-busy");
+      btn.innerHTML = `<span class="b3-livechat-spin" aria-hidden="true"></span><span>${escapeHtml(lc.btnBusyLabel || "Открываем чат...")}</span>`;
+    }
+
+    if (state.liveChatLoading) return;
+    state.liveChatLoading = true;
+
+    let loadTimer = setTimeout(() => {
+      if (!state.liveChatReady) showErr();
+    }, 12000);
+
+    window.jivo_onLoadCallback = () => {
+      clearTimeout(loadTimer);
+      state.liveChatReady = true;
+      state.liveChatLoading = false;
+      state.liveChatLoadedAt = Date.now();
+      restoreBtn();
+      configureLiveChatVisitor();
+      if (state.liveChatPendingOpen) {
+        state.liveChatPendingOpen = false;
+        invokeLiveChatOpen();
+      }
+    };
+
+    window.jivo_onOpen = () => {
+      setLiveChatOpen(true);
+    };
+
+    window.jivo_onClose = () => {
+      setLiveChatOpen(false);
+    };
+
+    window.jivo_onMessageReceived = () => {
+      if (!state.liveChatOpen && state.liveChatOpenedOnce && Date.now() - state.liveChatLoadedAt > 3000) {
+        showToast("💬 Дмитрий ответил в чате! Нажмите кнопку чата, чтобы прочитать.");
+      }
+    };
+
+    const oldScript = document.querySelector("script[data-live-chat-widget]");
+    if (oldScript) oldScript.remove();
+
+    const s = document.createElement("script");
+    s.src = lc.scriptUrl;
+    s.async = true;
+    s.dataset.liveChatWidget = "1";
+    s.onerror = () => {
+      clearTimeout(loadTimer);
+      showErr();
+    };
+    document.head.appendChild(s);
+  }
+
   function syncAssistantFabVisibility() {
     const fab = $("#assistantFab");
     if (!fab) return;
-    const hide = state.assistantOpen || state.tab === "help";
+    const hide = state.assistantOpen || state.liveChatOpen || state.tab === "help";
     fab.classList.toggle("is-hidden", hide);
     fab.setAttribute("aria-expanded", String(state.assistantOpen));
   }
@@ -2841,6 +3011,9 @@
     const drawer = $("#assistantDrawer");
     if (!drawer || !state.assistantIdx) return;
     state.assistantOpen = Boolean(open);
+    if (state.assistantOpen) {
+      closeLiveChatIfOpen();
+    }
     drawer.hidden = !state.assistantOpen;
     syncAssistantFabVisibility();
     if (state.assistantOpen) {
@@ -3639,6 +3812,12 @@
         return;
       }
 
+      const liveChatBtn = e.target.closest("#openLiveChatBtn");
+      if (liveChatBtn) {
+        openLiveChat(liveChatBtn);
+        return;
+      }
+
       const zoomEl = e.target.closest("[data-zoom-src]");
       if (zoomEl) {
         openLightbox(zoomEl.dataset.zoomSrc, zoomEl.dataset.zoomCap || "");
@@ -3662,9 +3841,11 @@
           localStorage.setItem(STORAGE_BONUS3, "1");
         } catch {}
         if (errEl) errEl.hidden = true;
+        closeLiveChatIfOpen();
         renderBonusesTab();
         renderStartTab();
-        showToast("🎉 Секретный бонус успешно активирован!");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        showToast("🎉 VIP-платформа успешно активирована!");
       } else if (errEl) {
         errEl.textContent = (sb.locked && sb.locked.errorMsg) || "Неверный код активации.";
         errEl.hidden = false;
@@ -3676,6 +3857,7 @@
       if (e.key === "Escape") {
         const vm = $("#videoModal");
         if (vm && !vm.hidden) closeVideoModal();
+        else if (state.liveChatOpen) closeLiveChatIfOpen();
       }
     });
   }
