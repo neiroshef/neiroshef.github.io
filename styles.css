@@ -6293,3 +6293,124 @@ body.live-chat-open #assistantFab {
   pointer-events: none !important;
   visibility: hidden !important;
 }
+
+/* Native Dark Theme for embedded live chat window (matches cabinet dark emerald palette) */
+html[data-theme="dark"] body > jdiv,
+html[data-theme="dark"] body > jdiv [class*="global__"],
+html[data-theme="dark"] body > jdiv [class*="__light__"] {
+  --jv-background-globe: #0f1a14 !important;
+  --jv-background-card: #16261d !important;
+  --jv-background-island: #0a120e !important;
+  --jv-background-island-inner: #16261d !important;
+  --jv-background-popup: #122018 !important;
+  --jv-background-border: #243b2e !important;
+  --jv-text-primary: #edf7f0 !important;
+  --jv-text-secondary: #b7d1c0 !important;
+  --jv-text-tertiary: #7f9e8b !important;
+  --jv-text-tertiary-inverse: #8aa896 !important;
+  --jv-text-primary-inverse: #ffffff !important;
+  --jv-text-secondary-inverse: rgba(255, 255, 255, 0.86) !important;
+  --jv-button-outlined-fill-default: #14241b !important;
+  --jv-button-outlined-fill-hover: #1c3326 !important;
+  --jv-button-outlined-fill-active: #0c1610 !important;
+  --jv-button-outlined-border-outline: #2e523d !important;
+  --jv-button-outlined-text: #edf7f0 !important;
+  --jv-button-primary-text: #ffffff !important;
+  --jv-icon-primary: #edf7f0 !important;
+  --jv-icon-secondary: #a5bfae !important;
+  --jv-icon-tertiary: #7f9e8b !important;
+  --jv-bubble-text-color: #edf7f0 !important;
+  --jv-bubble-status-color: #b7d1c0 !important;
+  --jv-bubble-icon-color: #edf7f0 !important;
+  --jv-grayscale-5: #121f18 !important;
+  --jv-grayscale-10: #15241c !important;
+  --jv-grayscale-15: #182a20 !important;
+  --jv-grayscale-20: #1d3226 !important;
+  --jv-grayscale-25: #243c2e !important;
+  --jv-grayscale-30: #2e4a39 !important;
+  --jv-grayscale-35: #355442 !important;
+  --jv-green-50: #22c55e !important;
+  --jv-green-60: #16a34a !important;
+}
+
+html[data-theme="dark"] body > jdiv [class*="bodyWrap__"],
+html[data-theme="dark"] body > jdiv [class*="input__"],
+html[data-theme="dark"] body > jdiv [class*="typing__"],
+html[data-theme="dark"] body > jdiv [class*="chatCopyright__"],
+html[data-theme="dark"] body > jdiv [class*="mobile__"] {
+  background-color: #0f1a14 !important;
+}
+
+html[data-theme="dark"] body > jdiv [class*="headerBox__"] {
+  background-image: linear-gradient(135deg, #15803d 0%, #0f2e1d 100%) !important;
+}
+
+html[data-theme="dark"] body > jdiv [class*="headerBox__"] [class*="agentName__"],
+html[data-theme="dark"] body > jdiv [class*="headerBox__"] [class*="title__"],
+html[data-theme="dark"] body > jdiv [class*="header__"] [class*="agentName__"],
+html[data-theme="dark"] body > jdiv [class*="header__"] [class*="title__"] {
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] body > jdiv [class*="headerBox__"] svg {
+  color: #ffffff !important;
+  fill: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+html[data-theme="dark"] body > jdiv [class*="pattern__"] {
+  background-image: none !important;
+}
+
+html[data-theme="dark"] body > jdiv [class*="bodyWrap__"] {
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.62), 0 0 0 1px #243b2e !important;
+}
+
+html[data-theme="dark"] body > jdiv [class*="input__"] {
+  border-top-color: #243b2e !important;
+}
+
+html[data-theme="dark"] body > jdiv textarea[class*="inputField__"] {
+  background-color: #16261d !important;
+  color: #edf7f0 !important;
+  -webkit-text-fill-color: #edf7f0 !important;
+  caret-color: #84cc16 !important;
+}
+
+html[data-theme="dark"] body > jdiv textarea[class*="inputField__"]::placeholder {
+  color: #7f9e8b !important;
+  -webkit-text-fill-color: #7f9e8b !important;
+}
+
+html[data-theme="dark"] body > jdiv [class*="sendButton__"][class*="__disabled__"] {
+  background-color: #1c3024 !important;
+  opacity: 0.55 !important;
+}
+
+html[data-theme="dark"] body > jdiv [class*="button__"][class*="__outline__"] {
+  background-color: #14241b !important;
+  border-color: #2c6e45 !important;
+  color: #86efac !important;
+}
+
+html[data-theme="dark"] body > jdiv [class*="button__"][class*="__outline__"]:hover {
+  background-color: #1a3324 !important;
+  color: #bbf7d0 !important;
+}
+
+html[data-theme="dark"] body > jdiv [class*="chatCopyright__"] [class*="link__"] {
+  color: #8aa896 !important;
+}
+
+html[data-theme="dark"] body > jdiv [class*="chatCopyright__"] svg {
+  filter: brightness(0) invert(0.75);
+}
+
+html[data-theme="dark"] body > jdiv [class*="_client__"] {
+  background-color: #16a34a !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] body > jdiv [class*="_client__"] * {
+  color: #ffffff !important;
+}
