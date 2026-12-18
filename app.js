@@ -391,7 +391,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=59", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=60", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -1444,7 +1444,7 @@
       <div class="review-banner">
         <div>
           <h3>Всё получилось и нейросети заработали?</h3>
-          <p>Буду очень благодарен за пару слов в отзыве: <strong>выключите VPN</strong>, зайдите на <strong>Авито</strong> (в приложении или на сайте с ПК) → <strong>наш чат или раздел «Заказы»</strong> и нажмите «Оставить отзыв» прямо под заказом. Если захотите добавить фото — прикрепите, пожалуйста, готовую сгенерированную картинку, а не скриншот браузера 🙂</p>
+          <p>Буду очень благодарен за пару слов в отзыве: зайдите на <strong>Авито</strong> (в приложении или на сайте с ПК) → <strong>наш чат с Дмитрием НейроШефом или раздел «Заказы»</strong> и нажмите «Оставить отзыв» прямо под заказом. Если захотите добавить фото — прикрепите, пожалуйста, готовую сгенерированную картинку, а не скриншот браузера 🙂</p>
         </div>
         <button type="button" class="btn btn-primary" data-jump-tab="bonuses" data-jump-sub="secret">🎁 Секретный бонус →</button>
       </div>
@@ -1839,7 +1839,7 @@
                   ? `
                     <div class="b3-livechat-box">
                       <button type="button" id="openLiveChatBtn" class="btn btn-primary b3-livechat-btn">
-                        <span>${escapeHtml(sb.liveChat.btnLabel || "💬 Написать Дмитрию за VIP-кодом")}</span>
+                        <span>${escapeHtml(sb.liveChat.btnLabel || "💬 Получить VIP-код в чате")}</span>
                       </button>
                       ${sb.liveChat.btnHint ? `<p class="b3-livechat-hint">${escapeHtml(sb.liveChat.btnHint)}</p>` : ""}
                       <div id="liveChatError" class="gate-error" role="alert" hidden></div>
@@ -2980,7 +2980,7 @@
       if (!curBtn) return;
       curBtn.disabled = false;
       curBtn.classList.remove("is-busy");
-      curBtn.innerHTML = `<span>${escapeHtml(lc.btnLabel || "💬 Написать Дмитрию за VIP-кодом")}</span>`;
+      curBtn.innerHTML = `<span>${escapeHtml(lc.btnLabel || "💬 Получить VIP-код в чате")}</span>`;
     };
 
     const showErr = () => {
