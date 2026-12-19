@@ -422,7 +422,7 @@
   const MEDIA_PACK_URLS = {
     pc: "vault-media-pc.enc?v=1",
     mob: "vault-media-mob.enc?v=1",
-    extra: "vault-media-extra.enc?v=5",
+    extra: "vault-media-extra.enc?v=6",
   };
   const MEDIA_PACK_EST_BYTES = {
     pc: 1592000,
