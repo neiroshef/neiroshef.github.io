@@ -391,7 +391,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=60", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=61", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -422,7 +422,7 @@
   const MEDIA_PACK_URLS = {
     pc: "vault-media-pc.enc?v=1",
     mob: "vault-media-mob.enc?v=1",
-    extra: "vault-media-extra.enc?v=3",
+    extra: "vault-media-extra.enc?v=4",
   };
   const MEDIA_PACK_EST_BYTES = {
     pc: 1592000,
