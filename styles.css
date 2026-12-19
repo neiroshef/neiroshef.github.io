@@ -5980,7 +5980,7 @@ a:hover {
   height: 100%;
   max-height: none;
   object-fit: cover;
-  object-position: center center;
+  object-position: center top;
   display: block;
   border-radius: 0;
   transition: transform 0.3s ease;
