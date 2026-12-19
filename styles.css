@@ -5934,7 +5934,7 @@ a:hover {
   margin: 0;
   padding: 0;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
   min-height: 0;
   border: 0;
   border-bottom: 1px solid var(--border);
