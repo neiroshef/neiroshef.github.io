@@ -5940,7 +5940,7 @@ a:hover {
   border-bottom: 1px solid var(--border);
   border-radius: 0;
   overflow: hidden;
-  background: var(--surface);
+  background: #070e0b;
   cursor: zoom-in;
 }
 
@@ -5954,7 +5954,7 @@ a:hover {
   width: 100%;
   height: 100%;
   max-height: none;
-  object-fit: cover;
+  object-fit: contain;
   object-position: center center;
   display: block;
   border-radius: 0;
@@ -6003,10 +6003,31 @@ a:hover {
 }
 
 .b3-teaser-body {
-  padding: 12px 14px 13px;
+  padding: 12px 14px 14px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 5px;
+}
+
+.b3-teaser-pill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--accent-text, #a3e635);
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  margin-bottom: 2px;
+}
+
+[data-theme="light"] .b3-teaser-pill {
+  color: #0f766e;
+  background: rgba(16, 185, 129, 0.10);
+  border-color: rgba(16, 185, 129, 0.30);
 }
 
 .b3-teaser-title {

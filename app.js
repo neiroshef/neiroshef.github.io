@@ -391,7 +391,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=61", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=62", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -422,7 +422,7 @@
   const MEDIA_PACK_URLS = {
     pc: "vault-media-pc.enc?v=1",
     mob: "vault-media-mob.enc?v=1",
-    extra: "vault-media-extra.enc?v=4",
+    extra: "vault-media-extra.enc?v=5",
   };
   const MEDIA_PACK_EST_BYTES = {
     pc: 1592000,
@@ -1810,10 +1810,9 @@
                             <article class="b3-teaser-card">
                               <figure class="b3-teaser-thumb vault-img-wrap loading" data-zoom-cap="${escapeHtml(item.zoomCap || item.title)}">
                                 <img data-vault-img="${escapeHtml(item.imgId)}" alt="${escapeHtml(item.title)}" decoding="async" />
-                                <span class="b3-teaser-cat">${escapeHtml(item.badge)}</span>
-                                <span class="b3-teaser-lock" aria-hidden="true">🔒</span>
                               </figure>
                               <div class="b3-teaser-body">
+                                <span class="b3-teaser-pill">${escapeHtml(item.badge)}</span>
                                 <div class="b3-teaser-title">${escapeHtml(item.title)}</div>
                                 <div class="b3-teaser-desc">${escapeHtml(item.desc)}</div>
                               </div>
