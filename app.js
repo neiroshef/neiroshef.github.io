@@ -391,7 +391,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=63", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=64", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -2034,6 +2034,11 @@
           <section class="b3-section">
             <h3 class="b3-sec-title">Этап 3 · ${escapeHtml(U.galleryTitle)}</h3>
             <p class="rich-p">${escapeHtml(U.gallerySubtitle)}</p>
+            ${
+              U.galleryTip
+                ? `<div class="b3-gal-tip"><span class="b3-gal-tip-ico" aria-hidden="true">💡</span><span>${escapeHtml(U.galleryTip)}</span></div>`
+                : ""
+            }
             <div class="b3-gallery-grid">${galleryHtml}</div>
           </section>
 
