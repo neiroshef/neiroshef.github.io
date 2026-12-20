@@ -3163,7 +3163,10 @@
 
     const copyEl = $("#footerCopyrightLine");
     if (copyEl) {
-      copyEl.innerHTML = `<strong>© 2026 Дмитрий НейроШеф</strong> · Персональный ключ <code>${escapeHtml(keyLabel)}</code>`;
+      const brandHtml = avitoUrl
+        ? `<a class="footer-origin-link" href="${escapeHtml(avitoUrl)}" target="_blank" rel="noopener noreferrer">Дмитрий НейроШеф</a>`
+        : `Дмитрий НейроШеф`;
+      copyEl.innerHTML = `<strong>© 2026 ${brandHtml}</strong> · Персональный ключ <code>${escapeHtml(keyLabel)}</code>`;
     }
     const licTextEl = $("#footerLicenseText");
     if (licTextEl) {
@@ -3171,11 +3174,7 @@
     }
     const originEl = $("#footerOriginLine");
     if (originEl) {
-      if (avitoUrl) {
-        originEl.innerHTML = `Официальная выдача: <a class="footer-origin-link" href="${escapeHtml(avitoUrl)}" target="_blank" rel="noopener noreferrer">профиль Дмитрия НейроШефа на Авито</a> · AES-256`;
-      } else {
-        originEl.textContent = "Доступ защищён шифрованием AES-256";
-      }
+      originEl.textContent = "Доступ защищён шифрованием AES-256 · Работает без VPN";
     }
   }
 
@@ -3199,7 +3198,7 @@
     const copyFootEl = $("#licenseCopyFoot");
     if (copyFootEl) {
       if (avitoUrl) {
-        copyFootEl.innerHTML = `© 2026 Дмитрий НейроШеф · Официальная выдача доступа только через <a class="license-origin-link" href="${escapeHtml(avitoUrl)}" target="_blank" rel="noopener noreferrer">профиль Дмитрия НейроШефа на Авито</a>.`;
+        copyFootEl.innerHTML = `© 2026 <a class="license-origin-link" href="${escapeHtml(avitoUrl)}" target="_blank" rel="noopener noreferrer">Дмитрий НейроШеф</a> · Все права защищены.`;
       } else {
         copyFootEl.textContent = "© 2026 Дмитрий НейроШеф · Все права защищены.";
       }

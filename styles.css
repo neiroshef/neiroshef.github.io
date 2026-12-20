@@ -2254,25 +2254,29 @@ a:hover {
 
 .footer-origin-link,
 .license-origin-link {
-  color: #86efac;
-  font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(134, 239, 172, 0.45);
+  transition: color 0.15s ease, border-color 0.15s ease;
 }
 
 .footer-origin-link:hover,
 .license-origin-link:hover {
-  color: #bbf7d0;
+  color: #86efac;
+  border-bottom-color: #86efac;
 }
 
 [data-theme="light"] .footer-origin-link,
 [data-theme="light"] .license-origin-link {
-  color: #15803d;
+  color: inherit;
+  border-bottom-color: rgba(21, 128, 61, 0.45);
 }
 
 [data-theme="light"] .footer-origin-link:hover,
 [data-theme="light"] .license-origin-link:hover {
-  color: #166534;
+  color: #15803d;
+  border-bottom-color: #15803d;
 }
 
 @media (max-width: 720px) {
