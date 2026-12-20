@@ -60,6 +60,8 @@
     liveChatOpenedOnce: false,
     liveChatLoadedAt: 0,
     offlineChatOpen: false,
+    offlineChatSending: false,
+    offlineChatSent: false,
     licenseModalOpen: false,
     deviceBindId: "",
     videoUrls: { mobile: null, pc: null },
@@ -395,7 +397,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=65", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=66", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -2939,14 +2941,106 @@
     const keyEl = $("#offlineChatKeyCode");
     if (keyEl) keyEl.textContent = contact.keyLabel;
 
-    const copyBtn = $("#offlineChatCopyVipBtn");
-    if (copyBtn) copyBtn.innerHTML = `<span>📋 Скопировать слово VIP</span>`;
+    const formEl = $("#offlineChatForm");
+    const successEl = $("#offlineChatSuccess");
+    const errEl = $("#offlineChatErr");
+    const msgEl = $("#offlineChatMsgInput");
+    const nameEl = $("#offlineChatNameInput");
+    const submitBtn = $("#offlineChatSubmitBtn");
+    const offlineCfg = state.core && state.core.secretBonus && state.core.secretBonus.liveChat && state.core.secretBonus.liveChat.offlineForm;
+
+    if (errEl) {
+      errEl.textContent = "";
+      errEl.hidden = true;
+    }
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = `<span>📨 Отправить заявку Дмитрию</span>`;
+    }
+    if (msgEl && !msgEl.value.trim()) {
+      msgEl.value = (offlineCfg && offlineCfg.defaultMsg) || "Готово, оставил(а) отзыв — пришлите, пожалуйста, VIP-код!";
+    }
+    if (formEl) formEl.hidden = Boolean(state.offlineChatSent);
+    if (successEl) successEl.hidden = !state.offlineChatSent;
 
     state.offlineChatOpen = true;
     modal.hidden = false;
     document.body.style.overflow = "hidden";
     syncAssistantFabVisibility();
+    if (!state.offlineChatSent && nameEl && !isMobileDevice()) {
+      setTimeout(() => {
+        try {
+          nameEl.focus();
+        } catch {}
+      }, 60);
+    }
     return true;
+  }
+
+  async function submitOfflineVipForm(ev) {
+    if (ev) ev.preventDefault();
+    if (state.offlineChatSending) return;
+
+    const nameEl = $("#offlineChatNameInput");
+    const msgEl = $("#offlineChatMsgInput");
+    const errEl = $("#offlineChatErr");
+    const submitBtn = $("#offlineChatSubmitBtn");
+    const formEl = $("#offlineChatForm");
+    const successEl = $("#offlineChatSuccess");
+
+    const showFormErr = (msg) => {
+      if (errEl) {
+        errEl.textContent = msg;
+        errEl.hidden = false;
+      }
+    };
+
+    const avitoName = nameEl ? nameEl.value.trim() : "";
+    if (avitoName.length < 2) {
+      showFormErr("Укажите, пожалуйста, ваше имя на Авито (минимум 2 символа).");
+      if (nameEl) nameEl.focus();
+      return;
+    }
+
+    const offlineCfg = state.core && state.core.secretBonus && state.core.secretBonus.liveChat && state.core.secretBonus.liveChat.offlineForm;
+    if (!offlineCfg || !offlineCfg.actionUrl || !offlineCfg.fields) {
+      showFormErr("Форма временно недоступна — обновите страницу и попробуйте ещё раз.");
+      return;
+    }
+
+    if (errEl) errEl.hidden = true;
+    state.offlineChatSending = true;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = `<span class="b3-livechat-spin" aria-hidden="true"></span><span>Отправляем заявку...</span>`;
+    }
+
+    const contact = getLiveChatContactPayload();
+    const rawMsg = (msgEl ? msgEl.value.trim() : "") || offlineCfg.defaultMsg || "Готово, оставил(а) отзыв";
+    const params = new URLSearchParams();
+    params.set(offlineCfg.fields.key, contact.keyLabel);
+    params.set(offlineCfg.fields.name, avitoName);
+    params.set(offlineCfg.fields.message, rawMsg);
+
+    try {
+      await fetch(offlineCfg.actionUrl, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+        body: params.toString(),
+      });
+      state.offlineChatSent = true;
+      if (formEl) formEl.hidden = true;
+      if (successEl) successEl.hidden = false;
+    } catch {
+      showFormErr("Не удалось отправить заявку — проверьте интернет и попробуйте ещё раз.");
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = `<span>📨 Отправить заявку Дмитрию</span>`;
+      }
+    } finally {
+      state.offlineChatSending = false;
+    }
   }
 
   function closeOfflineChatModal() {
@@ -3055,6 +3149,10 @@
       state.liveChatLoading = false;
       state.liveChatPendingOpen = false;
       restoreBtn();
+      if (lc.offlineForm && lc.offlineForm.actionUrl) {
+        openOfflineChatModal();
+        return;
+      }
       const curErr = $("#liveChatError");
       if (curErr) {
         curErr.textContent = lc.errorMsg || "Не удалось загрузить чат. Отключите блокировщик рекламы и попробуйте снова.";
@@ -4059,13 +4157,6 @@
         return;
       }
 
-      const copyVipBtn = e.target.closest("#offlineChatCopyVipBtn");
-      if (copyVipBtn) {
-        copyText("VIP", "Слово VIP скопировано — отправьте его в наш чат заказа на Авито!", 3800);
-        copyVipBtn.innerHTML = `<span>✓ Скопировано: VIP</span>`;
-        return;
-      }
-
       const zoomEl = e.target.closest("[data-zoom-src]");
       if (zoomEl) {
         openLightbox(zoomEl.dataset.zoomSrc, zoomEl.dataset.zoomCap || "");
@@ -4073,6 +4164,10 @@
     });
 
     document.addEventListener("submit", (e) => {
+      if (e.target.closest("#offlineChatForm")) {
+        submitOfflineVipForm(e);
+        return;
+      }
       const sbForm = e.target.closest("#secretBonusForm");
       if (!sbForm) return;
       e.preventDefault();

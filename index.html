@@ -7,7 +7,7 @@
   <title>Закрытый кабинет · Дмитрий НейроШеф</title>
   <link rel="icon" type="image/png" href="favicon.png?v=3" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3" />
-  <link rel="stylesheet" href="styles.css?v=49" />
+  <link rel="stylesheet" href="styles.css?v=50" />
 </head>
 <body>
   <!-- In-App Browser Detector Banner (Avito / Messengers WebView) -->
@@ -265,7 +265,7 @@
     </div>
   </div>
 
-  <!-- Offline Live-Chat Mini-Modal (Zero Message Loss, 1-Click VIP Copy) -->
+  <!-- Offline Live-Chat 24/7 VIP Request Modal (Zero Phone/Email Friction) -->
   <div class="offline-chat-modal" id="liveChatOfflineModal" hidden role="dialog" aria-modal="true" aria-labelledby="offlineChatTitle">
     <div class="offline-chat-dialog">
       <div class="offline-chat-head">
@@ -275,8 +275,8 @@
             <span class="offline-chat-dot" aria-hidden="true"></span>
           </div>
           <div class="offline-chat-head-text">
-            <div class="offline-chat-title" id="offlineChatTitle">Дмитрий сейчас не в сети</div>
-            <div class="offline-chat-sub">Отвечу сразу, как зайду онлайн</div>
+            <div class="offline-chat-title" id="offlineChatTitle">Оставить заявку на VIP-код</div>
+            <div class="offline-chat-sub">Приём заявок 24/7 · отвечу, как буду онлайн</div>
           </div>
         </div>
         <button type="button" class="offline-chat-close" id="offlineChatClose" aria-label="Закрыть">&times;</button>
@@ -288,19 +288,54 @@
           <code class="offline-chat-key-code" id="offlineChatKeyCode">NS-XXXX-XXXX</code>
         </div>
 
-        <div class="offline-chat-notice">
-          Чтобы получить VIP-код максимально быстро, просто отправьте одно слово <strong>VIP</strong> в наш чат заказа на Авито — как только я зайду в сеть, сразу пришлю код прямо туда (придёт уведомление от Авито).
+        <form class="offline-chat-form" id="offlineChatForm" novalidate>
+          <div class="offline-chat-notice">
+            Сейчас я не в сети — оставьте заявку здесь, и как только зайду онлайн, проверю и пришлю ваш <strong>VIP-код</strong> в наш чат заказа на Авито.
+          </div>
+
+          <div class="offline-chat-field">
+            <label class="offline-chat-label" for="offlineChatNameInput">Ваше имя на Авито</label>
+            <input
+              type="text"
+              id="offlineChatNameInput"
+              class="offline-chat-input"
+              placeholder="Например: Алексей или Мария"
+              maxlength="80"
+              autocomplete="name"
+              required
+            />
+          </div>
+
+          <div class="offline-chat-field">
+            <label class="offline-chat-label" for="offlineChatMsgInput">Сообщение</label>
+            <textarea
+              id="offlineChatMsgInput"
+              class="offline-chat-textarea"
+              rows="3"
+              maxlength="400"
+              placeholder="Готово, оставил(а) отзыв — пришлите, пожалуйста, VIP-код!"
+            ></textarea>
+          </div>
+
+          <div class="offline-chat-err" id="offlineChatErr" role="alert" hidden></div>
+
+          <button type="submit" class="btn btn-primary offline-chat-submit" id="offlineChatSubmitBtn">
+            <span>📨 Отправить заявку Дмитрию</span>
+          </button>
+
+          <p class="offline-chat-alt-note">
+            Телефон и почта не требуются · ваш ключ прикрепится автоматически.
+          </p>
+        </form>
+
+        <div class="offline-chat-success" id="offlineChatSuccess" hidden>
+          <div class="offline-chat-success-ico" aria-hidden="true">✓</div>
+          <div class="offline-chat-success-title">Заявка отправлена!</div>
+          <p class="offline-chat-success-text">
+            Дмитрий получил ваш ключ и имя на Авито. Как только он зайдёт в сеть — проверит и пришлёт ваш персональный <strong>VIP-код</strong> в наш чат заказа на Авито.
+          </p>
+          <button type="button" class="btn btn-primary offline-chat-submit" id="offlineChatDoneBtn">Понятно, закрыть</button>
         </div>
-
-        <button type="button" class="btn btn-primary offline-chat-submit" id="offlineChatCopyVipBtn">
-          <span>📋 Скопировать слово VIP</span>
-        </button>
-
-        <p class="offline-chat-alt-note">
-          Либо просто откройте этот чат в кабинете позже днём, когда я буду в сети.
-        </p>
-
-        <button type="button" class="btn btn-outline offline-chat-done-btn" id="offlineChatDoneBtn">Понятно, закрыть</button>
       </div>
     </div>
   </div>
@@ -355,6 +390,6 @@
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=90"></script>
+  <script src="app.js?v=91"></script>
 </body>
 </html>
