@@ -15,8 +15,6 @@
   const STORAGE_BONUS3 = "ns_club_bonus3_v1";
   const STORAGE_VISITS = "ns_club_visits_v1";
   const STORAGE_PEAK_DISMISSED = "ns_club_peak_dismissed_v1";
-  const STORAGE_OFFLINE_SENT = "ns_club_offline_sent_v1";
-  const STORAGE_OFFLINE_DRAFT = "ns_club_offline_draft_v1";
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -61,7 +59,6 @@
     liveChatOpenedOnce: false,
     liveChatLoadedAt: 0,
     offlineChatOpen: false,
-    offlineChatSending: false,
     videoUrls: { mobile: null, pc: null },
     videoLoading: { mobile: false, pc: false },
     videoMode: null,
@@ -2930,85 +2927,6 @@
     }
   }
 
-  function getOfflineStorageKey(prefix) {
-    const slug = String(state.activeKey || "guest").toLowerCase().replace(/[^a-z0-9-]/g, "") || "guest";
-    return `${prefix}_${slug}`;
-  }
-
-  function loadOfflineSentRecord() {
-    try {
-      const raw = localStorage.getItem(getOfflineStorageKey(STORAGE_OFFLINE_SENT));
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      return parsed && parsed.text ? parsed : null;
-    } catch {
-      return null;
-    }
-  }
-
-  function saveOfflineSentRecord(text, keyLabel) {
-    try {
-      localStorage.setItem(
-        getOfflineStorageKey(STORAGE_OFFLINE_SENT),
-        JSON.stringify({ text, key: keyLabel, ts: Date.now() })
-      );
-    } catch {}
-  }
-
-  function loadOfflineDraft() {
-    try {
-      return sessionStorage.getItem(getOfflineStorageKey(STORAGE_OFFLINE_DRAFT)) || "";
-    } catch {
-      return "";
-    }
-  }
-
-  function saveOfflineDraft(val) {
-    try {
-      const k = getOfflineStorageKey(STORAGE_OFFLINE_DRAFT);
-      if (val) sessionStorage.setItem(k, val);
-      else sessionStorage.removeItem(k);
-    } catch {}
-  }
-
-  function formatShortTime(ts) {
-    try {
-      const d = new Date(ts);
-      const hh = String(d.getHours()).padStart(2, "0");
-      const mm = String(d.getMinutes()).padStart(2, "0");
-      return `${hh}:${mm}`;
-    } catch {
-      return "";
-    }
-  }
-
-  function renderOfflinePrevBanner() {
-    const prevEl = $("#offlineChatPrevSent");
-    if (!prevEl) return;
-    const rec = loadOfflineSentRecord();
-    if (!rec) {
-      prevEl.hidden = true;
-      prevEl.textContent = "";
-      return;
-    }
-    const timeStr = rec.ts ? ` в ${formatShortTime(rec.ts)}` : "";
-    const shortTxt = rec.text.length > 110 ? rec.text.slice(0, 107) + "..." : rec.text;
-    prevEl.textContent = `✓ Уже передано Дмитрию${timeStr}: «${shortTxt}»`;
-    prevEl.hidden = false;
-  }
-
-  function setOfflineChatError(msg, showFallback = false) {
-    const errEl = $("#offlineChatError");
-    const fbEl = $("#offlineChatFallback");
-    if (errEl) {
-      errEl.textContent = msg || "";
-      errEl.hidden = !msg;
-    }
-    if (fbEl) {
-      fbEl.hidden = !showFallback;
-    }
-  }
-
   function openOfflineChatModal() {
     const modal = $("#liveChatOfflineModal");
     if (!modal) return false;
@@ -3017,29 +2935,13 @@
     const keyEl = $("#offlineChatKeyCode");
     if (keyEl) keyEl.textContent = contact.keyLabel;
 
-    const intro = $("#offlineChatIntro");
-    const form = $("#offlineChatForm");
-    const succ = $("#offlineChatSuccess");
-    const input = $("#offlineChatInput");
-    if (intro) intro.hidden = false;
-    if (form) form.hidden = false;
-    if (succ) succ.hidden = true;
-    setOfflineChatError("", false);
-    renderOfflinePrevBanner();
-
-    if (input) {
-      const draft = loadOfflineDraft();
-      if (draft && !input.value) input.value = draft;
-    }
+    const copyBtn = $("#offlineChatCopyVipBtn");
+    if (copyBtn) copyBtn.innerHTML = `<span>📋 Скопировать слово VIP</span>`;
 
     state.offlineChatOpen = true;
     modal.hidden = false;
     document.body.style.overflow = "hidden";
     syncAssistantFabVisibility();
-
-    setTimeout(() => {
-      if (input && window.innerWidth > 640) input.focus();
-    }, 60);
     return true;
   }
 
@@ -3054,148 +2956,6 @@
       }
       syncAssistantFabVisibility();
     }
-  }
-
-  function handoffOfflineTextToLiveChat(msg) {
-    const trimmed = String(msg || "").trim();
-    if (trimmed) {
-      copyText(
-        trimmed,
-        "Дмитрий только что зашёл в сеть! Текст скопирован — вставьте его в открывшийся чат и отправьте.",
-        5500
-      );
-    } else {
-      showToast("Дмитрий в сети — открываем живой чат!", 3200);
-    }
-    closeOfflineChatModal();
-    invokeLiveChatOpen(true);
-  }
-
-  function handleOfflineChatSubmit(e) {
-    if (e) e.preventDefault();
-    if (state.offlineChatSending) return;
-
-    const input = $("#offlineChatInput");
-    const submitBtn = $("#offlineChatSubmitBtn");
-    const rawVal = input ? input.value : "";
-    const msg = rawVal.trim();
-
-    if (msg.length < 2) {
-      setOfflineChatError("Напишите короткое сообщение — например: Готово, Анна", false);
-      if (input) input.focus();
-      return;
-    }
-
-    const api = window.jivo_api;
-    if (!api) {
-      saveOfflineDraft(msg);
-      setOfflineChatError(
-        "Чат ещё не готов. Ваш текст сохранён — нажмите «Скопировать текст» или напишите слово VIP в наш чат на Авито.",
-        true
-      );
-      return;
-    }
-
-    // Race-condition safeguard: operator came online while modal was open -> hand off cleanly without losing text!
-    if (getLiveChatMode() === "online") {
-      saveOfflineDraft(msg);
-      handoffOfflineTextToLiveChat(msg);
-      return;
-    }
-
-    if (typeof api.sendOfflineMessage !== "function") {
-      saveOfflineDraft(msg);
-      setOfflineChatError(
-        "Офлайн-отправка временно недоступна в этом браузере. Ваш текст сохранён — откройте стандартный чат кнопкой ниже.",
-        true
-      );
-      return;
-    }
-
-    state.offlineChatSending = true;
-    setOfflineChatError("", false);
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.innerHTML = `<span class="b3-livechat-spin" aria-hidden="true"></span><span>Отправляем...</span>`;
-    }
-
-    let delivered = false;
-    let handoffOnline = false;
-    let failReason = "";
-
-    try {
-      configureLiveChatVisitor();
-      const contact = getLiveChatContactPayload();
-      const payload = {
-        name: contact.name,
-        email: contact.email,
-        description: contact.description,
-        message: msg,
-      };
-      let res = api.sendOfflineMessage(payload);
-
-      if (res && res.result === "fail") {
-        failReason = String(res.error || res.reason || "");
-        if (/online|онлайн/i.test(failReason)) {
-          handoffOnline = true;
-        } else if (/phone|телефон/i.test(failReason)) {
-          res = api.sendOfflineMessage({ ...payload, phone: "+70000000000" });
-          if (res && res.result === "fail") {
-            failReason = String(res.error || res.reason || failReason);
-          }
-        }
-      }
-
-      if (!handoffOnline && res && res.result === "ok") {
-        delivered = true;
-      }
-    } catch (err) {
-      failReason = err && err.message ? err.message : "network_error";
-    } finally {
-      state.offlineChatSending = false;
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = `<span class="offline-chat-submit-label">Отправить Дмитрию</span>`;
-      }
-    }
-
-    if (handoffOnline) {
-      saveOfflineDraft(msg);
-      handoffOfflineTextToLiveChat(msg);
-      return;
-    }
-
-    if (delivered) {
-      const contact = getLiveChatContactPayload();
-      const now = Date.now();
-      saveOfflineSentRecord(msg, contact.keyLabel);
-      saveOfflineDraft("");
-      if (input) input.value = "";
-      state.liveChatOpenedOnce = true;
-
-      const intro = $("#offlineChatIntro");
-      const form = $("#offlineChatForm");
-      const succ = $("#offlineChatSuccess");
-      const prevEl = $("#offlineChatPrevSent");
-      const sentKeyEl = $("#offlineChatSentKey");
-      const sentTimeEl = $("#offlineChatSentTime");
-      const sentTextEl = $("#offlineChatSentText");
-      if (intro) intro.hidden = true;
-      if (prevEl) prevEl.hidden = true;
-      if (form) form.hidden = true;
-      if (sentKeyEl) sentKeyEl.textContent = `Ключ ${contact.keyLabel}`;
-      if (sentTimeEl) sentTimeEl.textContent = `Отправлено в ${formatShortTime(now)}`;
-      if (sentTextEl) sentTextEl.textContent = msg;
-      if (succ) succ.hidden = false;
-      return;
-    }
-
-    // Delivery failed: NEVER clear textarea, keep draft intact, offer instant rescue buttons!
-    saveOfflineDraft(msg);
-    setOfflineChatError(
-      "Не удалось доставить офлайн-сообщение напрямую. Ваш текст сохранён — нажмите «Открыть стандартный чат» или отправьте слово VIP в чат заказа на Авито.",
-      true
-    );
   }
 
   function setLiveChatOpen(open) {
@@ -3246,7 +3006,7 @@
   function invokeLiveChatOpen(forceNative = false) {
     const api = window.jivo_api;
     if (!api || typeof api.open !== "function") return false;
-    if (!forceNative && getLiveChatMode() === "offline" && typeof api.sendOfflineMessage === "function") {
+    if (!forceNative && getLiveChatMode() === "offline") {
       openOfflineChatModal();
       return true;
     }
@@ -4179,34 +3939,10 @@
         return;
       }
 
-      if (e.target.closest("#offlineChatSendMoreBtn")) {
-        const intro = $("#offlineChatIntro");
-        const form = $("#offlineChatForm");
-        const succ = $("#offlineChatSuccess");
-        const input = $("#offlineChatInput");
-        if (intro) intro.hidden = false;
-        if (succ) succ.hidden = true;
-        if (form) form.hidden = false;
-        setOfflineChatError("", false);
-        renderOfflinePrevBanner();
-        if (input) input.focus();
-        return;
-      }
-
-      if (e.target.closest("#offlineChatOpenNativeBtn")) {
-        const input = $("#offlineChatInput");
-        const txt = input ? input.value.trim() : "";
-        if (txt) {
-          copyText(txt, "Текст скопирован — вставьте его в открывшийся чат!", 4000);
-        }
-        invokeLiveChatOpen(true);
-        return;
-      }
-
-      if (e.target.closest("#offlineChatCopyTextBtn")) {
-        const input = $("#offlineChatInput");
-        const txt = input ? input.value.trim() : "";
-        if (txt) copyText(txt, "Текст скопирован!");
+      const copyVipBtn = e.target.closest("#offlineChatCopyVipBtn");
+      if (copyVipBtn) {
+        copyText("VIP", "Слово VIP скопировано — отправьте его в наш чат заказа на Авито!", 3800);
+        copyVipBtn.innerHTML = `<span>✓ Скопировано: VIP</span>`;
         return;
       }
 
@@ -4216,22 +3952,7 @@
       }
     });
 
-    document.addEventListener("input", (e) => {
-      if (e.target && e.target.id === "offlineChatInput") {
-        const val = e.target.value || "";
-        saveOfflineDraft(val);
-        if (val.trim().length >= 2) {
-          setOfflineChatError("", false);
-        }
-      }
-    });
-
     document.addEventListener("submit", (e) => {
-      const offForm = e.target.closest("#offlineChatForm");
-      if (offForm) {
-        handleOfflineChatSubmit(e);
-        return;
-      }
       const sbForm = e.target.closest("#secretBonusForm");
       if (!sbForm) return;
       e.preventDefault();
@@ -4261,11 +3982,6 @@
     });
 
     document.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && document.activeElement && document.activeElement.id === "offlineChatInput") {
-        e.preventDefault();
-        handleOfflineChatSubmit();
-        return;
-      }
       if (e.key === "Escape") {
         const vm = $("#videoModal");
         if (vm && !vm.hidden) closeVideoModal();
