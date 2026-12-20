@@ -2934,8 +2934,10 @@
         api.setWidgetColor("#15803d", "#ffffff");
       }
       if (typeof api.setContactInfo === "function") {
+        const safeKeySlug = String(keyLabel).toLowerCase().replace(/[^a-z0-9-]/g, "") || "buyer";
         api.setContactInfo({
           name: `Ключ ${keyLabel}`,
+          email: `${safeKeySlug}@neiroshef.club`,
           description: `Личный кабинет НейроШеф · ключ ${keyLabel}`,
         });
       }
