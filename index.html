@@ -7,7 +7,7 @@
   <title>Закрытый кабинет · Дмитрий НейроШеф</title>
   <link rel="icon" type="image/png" href="favicon.png?v=3" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3" />
-  <link rel="stylesheet" href="styles.css?v=47" />
+  <link rel="stylesheet" href="styles.css?v=48" />
 </head>
 <body>
   <!-- In-App Browser Detector Banner (Avito / Messengers WebView) -->
@@ -76,6 +76,9 @@
       <p class="gate-foot-note">
         Ключ сохраняется в вашем браузере автоматически — повторно вводить его не придётся.
       </p>
+      <p class="gate-license-note">
+        🛡️ Персональная лицензия: ключ привязывается к вашим устройствам (до 3 личных устройств: телефон, ПК, планшет). Передача ссылки третьим лицам и публикация в открытом доступе ведут к блокировке ключа.
+      </p>
     </div>
   </main>
 
@@ -113,7 +116,7 @@
         </nav>
 
         <div class="topbar-actions">
-          <span class="active-key-pill" id="activeKeyBadge" title="Ваш активный ключ доступа"></span>
+          <button type="button" class="active-key-pill" id="activeKeyBadge" title="Статус персональной лицензии и привязки устройства" aria-label="Статус персональной лицензии"></button>
           <button type="button" class="icon-pill" id="portalThemeToggle" title="Переключить тему" aria-label="Переключить тему">
             <svg class="moon-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
             <svg class="sun-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
@@ -147,8 +150,16 @@
 
     <footer class="footer">
       <div class="footer-inner">
-        <div><strong>Дмитрий НейроШеф</strong> · Закрытый кабинет покупателя · 2026</div>
-        <div class="footer-note">Доступ защищён шифрованием AES-256 · Работает без VPN</div>
+        <div class="footer-brand-col">
+          <div class="footer-copy" id="footerCopyrightLine"><strong>© 2026 Дмитрий НейроШеф</strong> · Закрытый кабинет покупателя</div>
+          <div class="footer-legal" id="footerLegalLine">Только для личного использования · Копирование материалов и передача ключа третьим лицам запрещены</div>
+        </div>
+        <div class="footer-meta-col">
+          <button type="button" class="footer-license-pill" id="footerLicenseBtn" title="Подробности персональной лицензии">
+            <span id="footerLicenseText">🛡️ Персональная лицензия · до 3 устройств</span>
+          </button>
+          <div class="footer-note" id="footerOriginLine">Доступ защищён шифрованием AES-256</div>
+        </div>
       </div>
     </footer>
 
@@ -294,9 +305,56 @@
     </div>
   </div>
 
+  <!-- Personal License & Device Binding Modal -->
+  <div class="offline-chat-modal" id="licenseModal" hidden role="dialog" aria-modal="true" aria-labelledby="licenseModalTitle">
+    <div class="offline-chat-dialog license-dialog">
+      <div class="offline-chat-head">
+        <div class="offline-chat-brand">
+          <div class="license-head-ico" aria-hidden="true">🛡️</div>
+          <div class="offline-chat-head-text">
+            <div class="offline-chat-title" id="licenseModalTitle">Персональная лицензия</div>
+            <div class="offline-chat-sub">Привязка устройства и авторские права</div>
+          </div>
+        </div>
+        <button type="button" class="offline-chat-close" id="licenseModalClose" aria-label="Закрыть">&times;</button>
+      </div>
+
+      <div class="offline-chat-body">
+        <div class="license-grid">
+          <div class="license-row">
+            <span class="license-row-lbl">Ваш ключ доступа</span>
+            <code class="offline-chat-key-code" id="licenseKeyCode">NS-XXXX-XXXX</code>
+          </div>
+          <div class="license-row">
+            <span class="license-row-lbl">Текущее устройство</span>
+            <span class="license-row-val" id="licenseDeviceInfo">Привязано</span>
+          </div>
+          <div class="license-row">
+            <span class="license-row-lbl">ID привязки браузера</span>
+            <code class="license-dev-id" id="licenseDeviceId">DEV-0000</code>
+          </div>
+          <div class="license-row">
+            <span class="license-row-lbl">Лимит лицензии</span>
+            <span class="license-limit-pill">✓ До 3 ваших устройств</span>
+          </div>
+        </div>
+
+        <div class="license-rules-box">
+          <strong>Условия использования:</strong> ключ выдан исключительно для личного использования (телефон, компьютер, планшет). Передача персональной ссылки третьим лицам, публикация ключа в открытом доступе и копирование материалов кабинета фиксируются и ведут к бессрочной блокировке доступа.
+        </div>
+
+        <div class="license-copy-foot" id="licenseCopyFoot">
+          © 2026 Дмитрий НейроШеф · Все права защищены.
+        </div>
+
+        <button type="button" class="btn btn-primary offline-chat-submit" id="licenseModalDoneBtn">Понятно, закрыть</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=88"></script>
+  <script src="app.js?v=89"></script>
 </body>
 </html>

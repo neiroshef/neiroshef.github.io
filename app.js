@@ -15,6 +15,7 @@
   const STORAGE_BONUS3 = "ns_club_bonus3_v1";
   const STORAGE_VISITS = "ns_club_visits_v1";
   const STORAGE_PEAK_DISMISSED = "ns_club_peak_dismissed_v1";
+  const STORAGE_DEVICE_ID = "ns_club_device_id_v1";
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -59,6 +60,8 @@
     liveChatOpenedOnce: false,
     liveChatLoadedAt: 0,
     offlineChatOpen: false,
+    licenseModalOpen: false,
+    deviceBindId: "",
     videoUrls: { mobile: null, pc: null },
     videoLoading: { mobile: false, pc: false },
     videoMode: null,
@@ -392,7 +395,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=64", { cache: "no-cache" });
+      const coreResp = await fetch("vault-core.enc?v=65", { cache: "no-cache" });
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -881,7 +884,8 @@
   function enterPortal() {
     $("#gateScreen").hidden = true;
     $("#portalShell").hidden = false;
-    $("#activeKeyBadge").textContent = state.activeKey;
+    $("#activeKeyBadge").textContent = `🔑 ${state.activeKey}`;
+    renderFooterLicense();
 
     const params = new URLSearchParams(window.location.search);
     const urlTab = params.get("tab");
@@ -3114,10 +3118,116 @@
     document.head.appendChild(s);
   }
 
+  function getOrCreateDeviceBindId() {
+    if (state.deviceBindId) return state.deviceBindId;
+    try {
+      const saved = localStorage.getItem(STORAGE_DEVICE_ID);
+      if (saved && /^[A-Z]{3}-[A-Z0-9]{4}$/.test(saved)) {
+        state.deviceBindId = saved;
+        return saved;
+      }
+    } catch {}
+    const devKey = (detectedPlatform && detectedPlatform.device) || "";
+    const osLbl = String((detectedPlatform && detectedPlatform.osLabel) || "");
+    const pref =
+      devKey === "iphone"
+        ? "IOS"
+        : devKey === "android"
+          ? "AND"
+          : /macOS/i.test(osLbl)
+            ? "MAC"
+            : /Windows/i.test(osLbl)
+              ? "WIN"
+              : "DEV";
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let suffix = "";
+    try {
+      const buf = new Uint8Array(4);
+      crypto.getRandomValues(buf);
+      for (let i = 0; i < 4; i++) suffix += chars[buf[i] % chars.length];
+    } catch {
+      for (let i = 0; i < 4; i++) suffix += chars[Math.floor(Math.random() * chars.length)];
+    }
+    const id = `${pref}-${suffix}`;
+    state.deviceBindId = id;
+    try {
+      localStorage.setItem(STORAGE_DEVICE_ID, id);
+    } catch {}
+    return id;
+  }
+
+  function renderFooterLicense() {
+    const keyLabel = state.activeKey || "NS-XXXX-XXXX";
+    const devId = getOrCreateDeviceBindId();
+    const avitoUrl = state.core && state.core.links && state.core.links.avitoProfileUrl;
+
+    const copyEl = $("#footerCopyrightLine");
+    if (copyEl) {
+      copyEl.innerHTML = `<strong>© 2026 Дмитрий НейроШеф</strong> · Персональный ключ <code>${escapeHtml(keyLabel)}</code>`;
+    }
+    const licTextEl = $("#footerLicenseText");
+    if (licTextEl) {
+      licTextEl.textContent = `🛡️ Привязано: ID #${devId} · до 3 устройств`;
+    }
+    const originEl = $("#footerOriginLine");
+    if (originEl) {
+      if (avitoUrl) {
+        originEl.innerHTML = `Официальная выдача: <a class="footer-origin-link" href="${escapeHtml(avitoUrl)}" target="_blank" rel="noopener noreferrer">профиль Дмитрия НейроШефа на Авито</a> · AES-256`;
+      } else {
+        originEl.textContent = "Доступ защищён шифрованием AES-256";
+      }
+    }
+  }
+
+  function openLicenseModal() {
+    const modal = $("#licenseModal");
+    if (!modal || !state.activeKey) return;
+    if (state.assistantOpen) setAssistantOpen(false);
+    closeOfflineChatModal();
+
+    const devId = getOrCreateDeviceBindId();
+    const osLabel = (detectedPlatform && detectedPlatform.osLabel) || "Устройство";
+    const brLabel = (detectedPlatform && detectedPlatform.browserLabel) || "Браузер";
+    const avitoUrl = state.core && state.core.links && state.core.links.avitoProfileUrl;
+
+    const keyEl = $("#licenseKeyCode");
+    if (keyEl) keyEl.textContent = state.activeKey;
+    const devInfoEl = $("#licenseDeviceInfo");
+    if (devInfoEl) devInfoEl.textContent = brLabel ? `${osLabel} · ${brLabel}` : osLabel;
+    const devIdEl = $("#licenseDeviceId");
+    if (devIdEl) devIdEl.textContent = `#${devId}`;
+    const copyFootEl = $("#licenseCopyFoot");
+    if (copyFootEl) {
+      if (avitoUrl) {
+        copyFootEl.innerHTML = `© 2026 Дмитрий НейроШеф · Официальная выдача доступа только через <a class="license-origin-link" href="${escapeHtml(avitoUrl)}" target="_blank" rel="noopener noreferrer">профиль Дмитрия НейроШефа на Авито</a>.`;
+      } else {
+        copyFootEl.textContent = "© 2026 Дмитрий НейроШеф · Все права защищены.";
+      }
+    }
+
+    state.licenseModalOpen = true;
+    modal.hidden = false;
+    document.body.style.overflow = "hidden";
+    syncAssistantFabVisibility();
+  }
+
+  function closeLicenseModal() {
+    const modal = $("#licenseModal");
+    if (modal) modal.hidden = true;
+    if (state.licenseModalOpen) {
+      state.licenseModalOpen = false;
+      const vm = $("#videoModal");
+      if ((!vm || vm.hidden) && !state.offlineChatOpen) {
+        document.body.style.overflow = "";
+      }
+      syncAssistantFabVisibility();
+    }
+  }
+
   function syncAssistantFabVisibility() {
     const fab = $("#assistantFab");
     if (!fab) return;
-    const hide = state.assistantOpen || state.liveChatOpen || state.offlineChatOpen || state.tab === "help";
+    const hide = state.assistantOpen || state.liveChatOpen || state.offlineChatOpen || state.licenseModalOpen || state.tab === "help";
     fab.classList.toggle("is-hidden", hide);
     fab.setAttribute("aria-expanded", String(state.assistantOpen));
   }
@@ -3486,6 +3596,7 @@
     state.assistantIdx = null;
     state.assistantInited = false;
     closeLiveChatIfOpen();
+    closeLicenseModal();
     const drawer = $("#assistantDrawer");
     if (drawer) drawer.hidden = true;
     const fab = $("#assistantFab");
@@ -3934,6 +4045,16 @@
         return;
       }
 
+      if (e.target.closest("#activeKeyBadge") || e.target.closest("#footerLicenseBtn")) {
+        openLicenseModal();
+        return;
+      }
+
+      if (e.target.closest("#licenseModalClose") || e.target.closest("#licenseModalDoneBtn") || e.target.id === "licenseModal") {
+        closeLicenseModal();
+        return;
+      }
+
       if (e.target.closest("#offlineChatClose") || e.target.closest("#offlineChatDoneBtn") || e.target.id === "liveChatOfflineModal") {
         closeOfflineChatModal();
         return;
@@ -3985,6 +4106,7 @@
       if (e.key === "Escape") {
         const vm = $("#videoModal");
         if (vm && !vm.hidden) closeVideoModal();
+        else if (state.licenseModalOpen) closeLicenseModal();
         else if (state.offlineChatOpen) closeOfflineChatModal();
         else if (state.liveChatOpen) closeLiveChatIfOpen();
       }
