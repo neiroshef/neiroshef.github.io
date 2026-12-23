@@ -1267,6 +1267,7 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  scroll-margin-top: calc(var(--topbar-h) + 14px);
 }
 
 .wizard-top {

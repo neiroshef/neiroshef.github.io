@@ -1093,6 +1093,124 @@
     `;
   }
 
+  function getScrollOffset(extra = 14) {
+    const topbar = $(".topbar");
+    const barH = topbar ? topbar.getBoundingClientRect().height : 64;
+    return Math.ceil(barH) + extra;
+  }
+
+  function scrollToElement(el, behavior = "smooth", extra = 14) {
+    if (!el) return;
+    const top = Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY - getScrollOffset(extra)));
+    window.scrollTo({ top, left: 0, behavior });
+  }
+
+  function preserveVisualAnchor(anchorEl, findAfterRender, renderFn) {
+    const beforeTop = anchorEl ? anchorEl.getBoundingClientRect().top : null;
+    const beforeY = window.scrollY;
+    renderFn();
+    if (beforeTop !== null && typeof findAfterRender === "function") {
+      const nextEl = findAfterRender();
+      if (nextEl) {
+        const afterTop = nextEl.getBoundingClientRect().top;
+        const delta = afterTop - beforeTop;
+        if (Math.abs(delta) > 1) {
+          window.scrollTo({ top: Math.max(0, Math.round(window.scrollY + delta)), left: 0, behavior: "instant" });
+        }
+        return;
+      }
+    }
+    window.scrollTo({ top: beforeY, left: 0, behavior: "instant" });
+  }
+
+  function renderStageWizardInnerHTML(st, nextStage, extraBottom) {
+    const idx = Math.max(0, Math.min(state.stageStepIdx[st.id] || 0, st.steps.length - 1));
+    const curStep = st.steps[idx];
+    const isLast = idx === st.steps.length - 1;
+    return `
+      <div class="wizard-top">
+        <span class="wizard-counter">${escapeHtml(curStep.label)} · (${idx + 1} из ${st.steps.length})</span>
+        <div class="wizard-dots">
+          ${st.steps
+            .map(
+              (_, i) =>
+                `<button type="button" class="wizard-dot ${i === idx ? "active" : i < idx ? "passed" : ""}" data-wiz-stage="${st.id}" data-wiz-idx="${i}">${i + 1}</button>`
+            )
+            .join("")}
+        </div>
+      </div>
+
+      <div class="wizard-step-card">
+        ${renderBlocksHTML(curStep.blocks, `${st.id}-w${idx}`)}
+      </div>
+
+      ${isLast ? extraBottom : ""}
+
+      <div class="wizard-nav">
+        <button type="button" class="btn btn-outline btn-sm" data-wiz-stage="${st.id}" data-wiz-idx="${idx - 1}" ${idx === 0 ? "disabled" : ""}>&larr; Назад</button>
+        ${
+          !isLast
+            ? `<button type="button" class="btn btn-primary btn-sm" data-wiz-stage="${st.id}" data-wiz-idx="${idx + 1}">Следующий шаг &rarr;</button>`
+            : nextStage
+            ? `<button type="button" class="btn btn-primary btn-sm" data-finish-stage="${st.id}" data-next-anchor="#${nextStage.id}">✓ Завершить этап и к Этапу ${nextStage.num} &rarr;</button>`
+            : `<button type="button" class="btn btn-primary btn-sm" data-finish-stage="${st.id}" data-jump-tab="prompts">✓ Готово! К 1100 промптам &rarr;</button>`
+        }
+      </div>
+    `;
+  }
+
+  function wireEmailHelper(root = document) {
+    const emailInp = $("#emailCheckInput", root);
+    if (emailInp && !emailInp.dataset.wired) {
+      emailInp.dataset.wired = "1";
+      emailInp.addEventListener("input", () => {
+        state.savedEmail = emailInp.value;
+        try {
+          localStorage.setItem(STORAGE_EMAIL, state.savedEmail);
+        } catch {}
+        const statusWrap = $("#emailCheckStatus");
+        const copyBtn = $("#copySavedEmailBtn");
+        if (copyBtn) copyBtn.disabled = !state.savedEmail.trim();
+        const check = evaluateEmail(state.savedEmail);
+        if (statusWrap) {
+          statusWrap.innerHTML = check
+            ? `<div class="email-status ${check.kind}">${escapeHtml(check.msg)}${
+                check.fix
+                  ? `<button type="button" class="btn btn-primary btn-sm" style="margin-left:8px" data-fix-email="${escapeHtml(check.fix)}">Исправить на ${escapeHtml(check.fix)}</button>`
+                  : ""
+              }</div>`
+            : "";
+        }
+      });
+    }
+
+    const copyEmailBtn = $("#copySavedEmailBtn", root);
+    if (copyEmailBtn && !copyEmailBtn.dataset.wired) {
+      copyEmailBtn.dataset.wired = "1";
+      copyEmailBtn.addEventListener("click", () => {
+        const val = state.savedEmail.trim();
+        if (val) copyText(val, "Почта скопирована — вставьте её на Этапе 2!");
+      });
+    }
+  }
+
+  function updateStageWizardInPlace(sid) {
+    const core = state.core;
+    if (!core || !core.main || !Array.isArray(core.main.stages)) return false;
+    const stages = core.main.stages;
+    const stIdx = stages.findIndex((s) => s.id === sid);
+    if (stIdx < 0) return false;
+    const st = stages[stIdx];
+    const nextStage = stages[stIdx + 1];
+    const wizBox = $(`#${sid} .wizard-box`);
+    if (!wizBox || !Array.isArray(st.steps) || st.steps.length <= 1) return false;
+    const extraBottom = st.id === "stage-1" ? renderEmailHelperHTML() : st.id === "stage-3" ? renderStage3NextBox() : "";
+    wizBox.innerHTML = renderStageWizardInnerHTML(st, nextStage, extraBottom);
+    hydrateVaultImages(wizBox);
+    if (st.id === "stage-1") wireEmailHelper(wizBox);
+    return true;
+  }
+
   function renderStageBodyHTML(st, nextStage) {
     const primaryCta = renderStagePrimaryAction(st);
     const rulesCard = renderStageCriticalRules(st);
@@ -1105,41 +1223,10 @@
     const extraBottom = st.id === "stage-1" ? renderEmailHelperHTML() : st.id === "stage-3" ? renderStage3NextBox() : "";
 
     if (state.readMode === "wizard" && Array.isArray(st.steps) && st.steps.length > 1) {
-      const idx = Math.max(0, Math.min(state.stageStepIdx[st.id] || 0, st.steps.length - 1));
-      const curStep = st.steps[idx];
-      const isLast = idx === st.steps.length - 1;
-
       return `
         ${extraTop}
         <div class="wizard-box">
-          <div class="wizard-top">
-            <span class="wizard-counter">${escapeHtml(curStep.label)} · (${idx + 1} из ${st.steps.length})</span>
-            <div class="wizard-dots">
-              ${st.steps
-                .map(
-                  (_, i) =>
-                    `<button type="button" class="wizard-dot ${i === idx ? "active" : i < idx ? "passed" : ""}" data-wiz-stage="${st.id}" data-wiz-idx="${i}">${i + 1}</button>`
-                )
-                .join("")}
-            </div>
-          </div>
-
-          <div class="wizard-step-card">
-            ${renderBlocksHTML(curStep.blocks, `${st.id}-w${idx}`)}
-          </div>
-
-          ${isLast ? extraBottom : ""}
-
-          <div class="wizard-nav">
-            <button type="button" class="btn btn-outline btn-sm" data-wiz-stage="${st.id}" data-wiz-idx="${idx - 1}" ${idx === 0 ? "disabled" : ""}>&larr; Назад</button>
-            ${
-              !isLast
-                ? `<button type="button" class="btn btn-primary btn-sm" data-wiz-stage="${st.id}" data-wiz-idx="${idx + 1}">Следующий шаг &rarr;</button>`
-                : nextStage
-                ? `<button type="button" class="btn btn-primary btn-sm" data-finish-stage="${st.id}" data-next-anchor="#${nextStage.id}">✓ Завершить этап и к Этапу ${nextStage.num} &rarr;</button>`
-                : `<button type="button" class="btn btn-primary btn-sm" data-finish-stage="${st.id}" data-jump-tab="prompts">✓ Готово! К 1100 промптам &rarr;</button>`
-            }
-          </div>
+          ${renderStageWizardInnerHTML(st, nextStage, extraBottom)}
         </div>
       `;
     }
@@ -1500,36 +1587,7 @@
     hydrateVaultImages($("#startMount"));
 
     // Wire email checker live input
-    const emailInp = $("#emailCheckInput");
-    if (emailInp) {
-      emailInp.addEventListener("input", () => {
-        state.savedEmail = emailInp.value;
-        try {
-          localStorage.setItem(STORAGE_EMAIL, state.savedEmail);
-        } catch {}
-        const statusWrap = $("#emailCheckStatus");
-        const copyBtn = $("#copySavedEmailBtn");
-        if (copyBtn) copyBtn.disabled = !state.savedEmail.trim();
-        const check = evaluateEmail(state.savedEmail);
-        if (statusWrap) {
-          statusWrap.innerHTML = check
-            ? `<div class="email-status ${check.kind}">${escapeHtml(check.msg)}${
-                check.fix
-                  ? `<button type="button" class="btn btn-primary btn-sm" style="margin-left:8px" data-fix-email="${escapeHtml(check.fix)}">Исправить на ${escapeHtml(check.fix)}</button>`
-                  : ""
-              }</div>`
-            : "";
-        }
-      });
-    }
-
-    const copyEmailBtn = $("#copySavedEmailBtn");
-    if (copyEmailBtn) {
-      copyEmailBtn.addEventListener("click", () => {
-        const val = state.savedEmail.trim();
-        if (val) copyText(val, "Почта скопирована — вставьте её на Этапе 2!");
-      });
-    }
+    wireEmailHelper($("#startMount"));
 
     const toggleAllBtn = $("#toggleAllCapsBtn");
     if (toggleAllBtn) {
@@ -3844,17 +3902,24 @@
     document.addEventListener("click", (e) => {
       const devBtn = e.target.closest("[data-set-device]");
       if (devBtn) {
-        state.device = devBtn.dataset.setDevice;
+        const nextDev = devBtn.dataset.setDevice;
+        state.device = nextDev;
         state.deviceIsManual = true;
         state.flowBypassDev = "";
         state.flippedImgs.clear();
         try {
           localStorage.setItem(STORAGE_DEVICE, state.device);
         } catch {}
-        renderStartTab();
-        renderHelpTab();
-        renderBonusesTab();
-        hydrateVaultImages();
+        preserveVisualAnchor(
+          devBtn,
+          () => $(`[data-set-device="${nextDev}"]`),
+          () => {
+            renderStartTab();
+            renderHelpTab();
+            renderBonusesTab();
+            hydrateVaultImages();
+          }
+        );
         showToast(
           state.device === "pc"
             ? "Показан вид для ПК (Windows / Mac)"
@@ -3872,21 +3937,34 @@
         try {
           localStorage.removeItem(STORAGE_DEVICE);
         } catch {}
-        renderStartTab();
-        renderHelpTab();
-        renderBonusesTab();
-        hydrateVaultImages();
+        preserveVisualAnchor(
+          $(".controls-row-compact"),
+          () => $(".controls-row-compact"),
+          () => {
+            renderStartTab();
+            renderHelpTab();
+            renderBonusesTab();
+            hydrateVaultImages();
+          }
+        );
         showToast(`Возвращено автоопределение: ${state.detectedPlatform.osLabel}`);
         return;
       }
 
       const modeBtn = e.target.closest("[data-set-mode]");
       if (modeBtn) {
-        state.readMode = modeBtn.dataset.setMode;
+        const nextMode = modeBtn.dataset.setMode;
+        state.readMode = nextMode;
         try {
           localStorage.setItem(STORAGE_MODE, state.readMode);
         } catch {}
-        renderStartTab();
+        preserveVisualAnchor(
+          modeBtn,
+          () => $(`[data-set-mode="${nextMode}"]`),
+          () => {
+            renderStartTab();
+          }
+        );
         return;
       }
 
@@ -3895,7 +3973,16 @@
         const k = flipBtn.dataset.flipImg;
         if (state.flippedImgs.has(k)) state.flippedImgs.delete(k);
         else state.flippedImgs.add(k);
-        renderStartTab();
+        const parentStage = flipBtn.closest(".stage-card");
+        const inWizard = Boolean(flipBtn.closest(".wizard-box"));
+        const findFlip = () =>
+          $$("[data-flip-img]").find((btn) => btn.dataset.flipImg === k) || null;
+        preserveVisualAnchor(flipBtn, findFlip, () => {
+          if (inWizard && parentStage && updateStageWizardInPlace(parentStage.id)) {
+            return;
+          }
+          renderStartTab();
+        });
         return;
       }
 
@@ -3903,11 +3990,37 @@
       if (wizBtn && !wizBtn.disabled) {
         const sid = wizBtn.dataset.wizStage;
         const nextIdx = Number(wizBtn.dataset.wizIdx);
+        const clickedTopDot = Boolean(wizBtn.closest(".wizard-dots"));
         state.stageStepIdx[sid] = nextIdx;
-        renderStartTab();
-        const card = $(`#${sid}`);
-        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+        const wizBox = $(`#${sid} .wizard-box`);
+        if (wizBox && updateStageWizardInPlace(sid)) {
+          const topOffset = getScrollOffset(14);
+          const rect = wizBox.getBoundingClientRect();
+          const maxComfortTop = Math.min(240, Math.round(window.innerHeight * 0.32));
+          if (clickedTopDot) {
+            if (rect.top < topOffset - 6 || rect.top > window.innerHeight - 160) {
+              scrollToElement(wizBox, "smooth", 14);
+            }
+          } else if (rect.top < topOffset - 6 || rect.top > maxComfortTop) {
+            scrollToElement(wizBox, "smooth", 14);
+          }
+        } else {
+          renderStartTab();
+          const nextWiz = $(`#${sid} .wizard-box`) || $(`#${sid}`);
+          if (nextWiz) scrollToElement(nextWiz, "smooth", 14);
+        }
         return;
+      }
+
+      const stageAnchorLink = e.target.closest('a[href^="#stage-"]');
+      if (stageAnchorLink) {
+        const href = stageAnchorLink.getAttribute("href");
+        const tgt = href ? $(href) : null;
+        if (tgt) {
+          e.preventDefault();
+          scrollToElement(tgt, "smooth", 14);
+          return;
+        }
       }
 
       const retryMediaBtn = e.target.closest("[data-retry-media]");
@@ -3928,21 +4041,28 @@
       const scrollToBtn = e.target.closest("[data-scroll-to]");
       if (scrollToBtn) {
         const tgt = $(scrollToBtn.dataset.scrollTo);
-        if (tgt) tgt.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (tgt) scrollToElement(tgt, "smooth", 14);
         return;
       }
 
       const finBtn = e.target.closest("[data-finish-stage]");
       if (finBtn) {
         const sid = finBtn.dataset.finishStage;
+        const anchor = finBtn.dataset.nextAnchor;
+        const jumpTab = finBtn.dataset.jumpTab;
         state.doneStages.add(sid);
         saveJson(STORAGE_DONE, [...state.doneStages]);
         renderStartTab();
         showToast("Этап завершён!");
-        const anchor = finBtn.dataset.nextAnchor;
+        if (jumpTab) {
+          switchTab(jumpTab);
+          return;
+        }
         if (anchor) {
-          const target = $(anchor);
-          if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+          requestAnimationFrame(() => {
+            const target = $(anchor);
+            if (target) scrollToElement(target, "smooth", 14);
+          });
         }
         return;
       }
@@ -3953,7 +4073,13 @@
         try {
           localStorage.setItem(STORAGE_EMAIL, state.savedEmail);
         } catch {}
-        renderStartTab();
+        preserveVisualAnchor(
+          $(".email-helper-card"),
+          () => $(".email-helper-card"),
+          () => {
+            renderStartTab();
+          }
+        );
         showToast("Опечатка исправлена!");
         return;
       }
@@ -4002,6 +4128,7 @@
       const stageBtn = e.target.closest("[data-toggle-stage]");
       if (stageBtn) {
         const sid = stageBtn.dataset.toggleStage;
+        const inFoot = Boolean(stageBtn.closest(".stage-foot"));
         if (state.doneStages.has(sid)) {
           state.doneStages.delete(sid);
         } else {
@@ -4009,7 +4136,13 @@
           showToast("Этап отмечен как выполненный!");
         }
         saveJson(STORAGE_DONE, [...state.doneStages]);
-        renderStartTab();
+        preserveVisualAnchor(
+          stageBtn,
+          () => $(`#${sid} ${inFoot ? ".stage-foot" : ".stage-head"} [data-toggle-stage="${sid}"]`),
+          () => {
+            renderStartTab();
+          }
+        );
         return;
       }
 
@@ -4095,7 +4228,7 @@
         if (anchor) {
           setTimeout(() => {
             const target = document.getElementById(anchor);
-            if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+            if (target) scrollToElement(target, "smooth", 14);
           }, 80);
         }
         return;
@@ -4103,8 +4236,15 @@
 
       const subBtn = e.target.closest("[data-bonus-sub]");
       if (subBtn) {
-        state.bonusSub = subBtn.dataset.bonusSub;
-        renderBonusesTab();
+        const nextSub = subBtn.dataset.bonusSub;
+        state.bonusSub = nextSub;
+        preserveVisualAnchor(
+          subBtn,
+          () => $(`[data-bonus-sub="${nextSub}"]`),
+          () => {
+            renderBonusesTab();
+          }
+        );
         return;
       }
 
@@ -4118,19 +4258,29 @@
 
       const b3SimBtn = e.target.closest("[data-b3-sim]");
       if (b3SimBtn) {
-        const y = window.scrollY;
-        state.bonus3SimId = b3SimBtn.dataset.b3Sim;
-        renderBonusesTab();
-        window.scrollTo(0, y);
+        const nextSim = b3SimBtn.dataset.b3Sim;
+        state.bonus3SimId = nextSim;
+        preserveVisualAnchor(
+          b3SimBtn,
+          () => $(`[data-b3-sim="${nextSim}"]`),
+          () => {
+            renderBonusesTab();
+          }
+        );
         return;
       }
 
       const flDevBtn = e.target.closest("[data-flow-dev]");
       if (flDevBtn) {
-        const y = window.scrollY;
-        state.flowBypassDev = flDevBtn.dataset.flowDev;
-        renderBonusesTab();
-        window.scrollTo(0, y);
+        const nextFlowDev = flDevBtn.dataset.flowDev;
+        state.flowBypassDev = nextFlowDev;
+        preserveVisualAnchor(
+          flDevBtn,
+          () => $(`[data-flow-dev="${nextFlowDev}"]`),
+          () => {
+            renderBonusesTab();
+          }
+        );
         return;
       }
 
