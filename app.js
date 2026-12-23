@@ -362,6 +362,41 @@
     return crypto.subtle.decrypt({ name: "AES-GCM", iv }, masterCryptoKey, ctWithTag);
   }
 
+  async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
+    if (typeof AbortController === "undefined") {
+      return fetch(url, options);
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...options, signal: ctrl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function normalizeVipCodeInput(raw) {
+    const cyrMap = {
+      А: "A",
+      В: "B",
+      С: "C",
+      Е: "E",
+      Н: "H",
+      К: "K",
+      М: "M",
+      О: "O",
+      Р: "P",
+      Т: "T",
+      Х: "X",
+      У: "Y",
+    };
+    return String(raw || "")
+      .trim()
+      .toUpperCase()
+      .replace(/[АВСЕНКМОРТХУ]/g, (ch) => cyrMap[ch] || ch)
+      .replace(/[\s\-–—]+/g, "");
+  }
+
   async function attemptUnlock(rawCode, silent = false) {
     const code = normalizeKeyInput(rawCode);
     const errEl = $("#gateError");
@@ -379,7 +414,7 @@
 
     setUnlockBusy(true);
     try {
-      const keysResp = await fetch("keys.json?v=3", { cache: "no-cache" });
+      const keysResp = await fetchWithTimeout("keys.json?v=3", { cache: "no-cache" }, 12000);
       if (!keysResp.ok) throw new Error("Не удалось загрузить файл проверки ключей.");
       const keysData = await keysResp.json();
 
@@ -397,7 +432,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetch("vault-core.enc?v=66", { cache: "no-cache" });
+      const coreResp = await fetchWithTimeout("vault-core.enc?v=67", { cache: "no-cache" }, 15000);
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -417,7 +452,12 @@
     } catch (err) {
       console.error(err);
       if (!silent) {
-        showGateError("Не удалось расшифровать доступ с этим ключом. Проверьте ключ или обновите страницу.");
+        const isTimeout = err && err.name === "AbortError";
+        showGateError(
+          isTimeout
+            ? "Сервер долго не отвечает — проверьте интернет (или на 10 секунд смените сеть / отключите прокси) и нажмите «Открыть доступ» ещё раз."
+            : "Не удалось расшифровать доступ с этим ключом. Проверьте интернет, ключ или обновите страницу."
+        );
       }
       return false;
     } finally {
@@ -4175,8 +4215,8 @@
       if (!sb) return;
       const inp = $("#secretBonusInput", sbForm);
       const errEl = $("#secretBonusError");
-      const raw = (inp ? inp.value : "").trim().toUpperCase().replace(/[\s\-–—]+/g, "");
-      const allowed = (sb.codes || []).map((c) => String(c).trim().toUpperCase().replace(/[\s\-–—]+/g, ""));
+      const raw = normalizeVipCodeInput(inp ? inp.value : "");
+      const allowed = (sb.codes || []).map((c) => normalizeVipCodeInput(c));
       if (raw && allowed.includes(raw)) {
         state.bonus3Unlocked = true;
         state.bonus3OwnerPreview = null;

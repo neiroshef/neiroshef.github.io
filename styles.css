@@ -944,6 +944,55 @@ a:hover {
   color: var(--text);
 }
 
+.rich-rescue-details {
+  margin: 0;
+}
+
+.rich-rescue-details > summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--text);
+  list-style: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  line-height: 1.45;
+  user-select: none;
+}
+
+.rich-rescue-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.rich-rescue-details > summary::after {
+  content: "▾";
+  flex-shrink: 0;
+  font-size: 15px;
+  opacity: 0.75;
+  transition: transform 0.2s ease;
+  margin-top: 1px;
+}
+
+.rich-rescue-details[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.rich-rescue-body {
+  margin-top: 11px;
+  padding-top: 11px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-size: 14px;
+  line-height: 1.56;
+}
+
+.rich-rescue-body p {
+  margin: 0;
+}
+
 .rich-code {
   margin: 0;
   padding: 12px 14px;
