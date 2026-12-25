@@ -90,6 +90,11 @@
     if (/FBAN|FBAV/i.test(ua)) return "приложения";
     if (/WhatsApp|Viber|OKApp|Line\//i.test(ua)) return "мессенджера";
     if (/; wv\)/i.test(ua)) return "приложения";
+    const isIos = /iPhone|iPad|iPod/i.test(ua);
+    const isStandalone = Boolean(window.navigator && window.navigator.standalone);
+    if (isIos && !isStandalone && /AppleWebKit/i.test(ua) && !/Safari\//i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser/i.test(ua)) {
+      return "приложения";
+    }
     return null;
   }
 
@@ -118,7 +123,7 @@
       <div class="webview-banner" role="region" aria-label="Откройте в обычном браузере">
         <div class="webview-banner-inner">
           <div class="webview-banner-body">
-            <div class="webview-banner-title">⚠️ Вы открыли кабинет внутри ${escapeHtml(appName)} — здесь вход может сбрасываться</div>
+            <div class="webview-banner-title">⚠️ Вы открыли кабинет внутри ${escapeHtml(appName)} — здесь регистрация и вход сбрасываются!</div>
             <div class="webview-banner-text">${escapeHtml(stepsText)}</div>
           </div>
           <div class="webview-banner-actions">
@@ -432,7 +437,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetchWithTimeout("vault-core.enc?v=70", { cache: "no-cache" }, 15000);
+      const coreResp = await fetchWithTimeout("vault-core.enc?v=71", { cache: "no-cache" }, 15000);
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -1068,8 +1073,9 @@
   function renderStageCriticalRules(st) {
     const cr = st && st.criticalRules;
     if (!cr || !Array.isArray(cr.items) || !cr.items.length) return "";
+    const isStop = cr.variant === "stop";
     return `
-      <div class="stage-rules-card" role="note" aria-label="${escapeHtml(cr.title)}">
+      <div class="stage-rules-card${isStop ? " is-stop-rules" : ""}" role="note" aria-label="${escapeHtml(cr.title)}">
         <div class="stage-rules-head">
           <span class="stage-rules-badge">${escapeHtml(cr.badge)}</span>
           <h3 class="stage-rules-title">${escapeHtml(cr.title)}</h3>
@@ -1079,7 +1085,7 @@
             .map(
               (item) => `
                 <div class="stage-rule-item">
-                  <span class="stage-rule-ico" aria-hidden="true">${item.icon}</span>
+                  <span class="stage-rule-ico" aria-hidden="true">${item.num ? `<span class="stage-rule-num">${escapeHtml(item.num)}</span>` : ""}${item.icon}</span>
                   <div class="stage-rule-body">
                     <div class="stage-rule-title">${escapeHtml(item.title)}</div>
                     <div class="stage-rule-desc">${item.desc}</div>
@@ -1216,7 +1222,7 @@
     const rulesCard = renderStageCriticalRules(st);
     const extraTop =
       st.id === "stage-1"
-        ? `${primaryCta}${rulesCard}${renderStageDeviceHint("stage-1")}`
+        ? `${rulesCard}${primaryCta}${renderStageDeviceHint("stage-1")}`
         : st.id === "stage-2"
         ? `${primaryCta}${rulesCard}${renderStageDeviceHint("stage-2")}${renderSavedEmailQuickBar()}${renderStage2VpnStrip()}`
         : primaryCta;

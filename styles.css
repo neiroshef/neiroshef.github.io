@@ -6935,6 +6935,70 @@ html[data-theme="dark"] body > jdiv [class*="chatCopyright__"] [class*="link__"]
   color: #92400e;
 }
 
+.stage-rules-card.is-stop-rules {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.14) 0%, rgba(245, 158, 11, 0.08) 100%);
+  border: 1.5px solid rgba(239, 68, 68, 0.5);
+  box-shadow: 0 6px 24px rgba(239, 68, 68, 0.14);
+}
+
+[data-theme="light"] .stage-rules-card.is-stop-rules {
+  background: linear-gradient(135deg, rgba(254, 226, 226, 0.72) 0%, rgba(254, 243, 199, 0.52) 100%);
+  border-color: rgba(220, 38, 38, 0.45);
+  box-shadow: 0 6px 20px rgba(220, 38, 38, 0.09);
+}
+
+.stage-rules-card.is-stop-rules .stage-rules-badge {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.52);
+  color: #fca5a5;
+}
+
+[data-theme="light"] .stage-rules-card.is-stop-rules .stage-rules-badge {
+  background: rgba(220, 38, 38, 0.12);
+  border-color: rgba(220, 38, 38, 0.36);
+  color: #b91c1c;
+}
+
+.stage-rules-card.is-stop-rules .stage-rule-item {
+  background: rgba(16, 12, 14, 0.72);
+  border-color: rgba(239, 68, 68, 0.28);
+}
+
+[data-theme="light"] .stage-rules-card.is-stop-rules .stage-rule-item {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(220, 38, 38, 0.22);
+}
+
+.stage-rules-card.is-stop-rules .stage-rule-ico {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.38);
+}
+
+[data-theme="light"] .stage-rules-card.is-stop-rules .stage-rule-ico {
+  background: rgba(220, 38, 38, 0.1);
+  border-color: rgba(220, 38, 38, 0.28);
+}
+
+.stage-rule-num {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
 @media (max-width: 780px) {
   .stage-rules-card {
     padding: 14px 12px;
