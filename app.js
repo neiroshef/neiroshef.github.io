@@ -432,7 +432,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetchWithTimeout("vault-core.enc?v=69", { cache: "no-cache" }, 15000);
+      const coreResp = await fetchWithTimeout("vault-core.enc?v=70", { cache: "no-cache" }, 15000);
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -1578,7 +1578,7 @@
       <div class="review-banner">
         <div>
           <h3>Всё получилось и нейросети заработали?</h3>
-          <p>Буду очень благодарен за пару слов в отзыве: зайдите на <strong>Авито</strong> (в приложении или на сайте с ПК) → <strong>наш чат с Дмитрием НейроШефом или раздел «Заказы»</strong> и нажмите «Оставить отзыв» прямо под заказом. Если захотите добавить фото — прикрепите, пожалуйста, готовую сгенерированную картинку, а не скриншот браузера 🙂</p>
+          <p>Буду очень благодарен за пару слов в отзыве: зайдите на <strong>Авито</strong> (перед отправкой отзыва выключите VPN) → <strong>наш чат с Дмитрием НейроШефом или раздел «Заказы»</strong> и нажмите «Оставить отзыв» прямо под заказом. Если захотите добавить фото — прикрепите, пожалуйста, готовую сгенерированную картинку, а не скриншот браузера 🙂</p>
         </div>
         <button type="button" class="btn btn-primary" data-jump-tab="bonuses" data-jump-sub="secret">🎁 Секретный бонус →</button>
       </div>
@@ -1936,7 +1936,7 @@
               <ol class="b3-unlock-steps">
                 ${L.unlockSteps.map((s) => `<li>${s}</li>`).join("")}
               </ol>
-              ${L.unlockNote ? `<p class="b3-unlock-note">${escapeHtml(L.unlockNote)}</p>` : ""}
+              ${L.unlockNote ? `<div class="b3-unlock-tip">${escapeHtml(L.unlockNote)}</div>` : ""}
 
               ${
                 sb.liveChat && sb.liveChat.scriptUrl
@@ -3080,11 +3080,13 @@
     if (state.offlineChatSending) return;
 
     const nameEl = $("#offlineChatNameInput");
+    const emailEl = $("#offlineChatEmailInput");
     const msgEl = $("#offlineChatMsgInput");
     const errEl = $("#offlineChatErr");
     const submitBtn = $("#offlineChatSubmitBtn");
     const formEl = $("#offlineChatForm");
     const successEl = $("#offlineChatSuccess");
+    const successEmailEl = $("#offlineChatSuccessEmail");
 
     const showFormErr = (msg) => {
       if (errEl) {
@@ -3097,6 +3099,13 @@
     if (avitoName.length < 2) {
       showFormErr("Укажите, пожалуйста, ваше имя на Авито (минимум 2 символа).");
       if (nameEl) nameEl.focus();
+      return;
+    }
+
+    const emailVal = emailEl ? emailEl.value.trim() : "";
+    if (!emailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailVal)) {
+      showFormErr("Укажите, пожалуйста, корректный Email, куда прислать VIP-код.");
+      if (emailEl) emailEl.focus();
       return;
     }
 
@@ -3115,10 +3124,11 @@
 
     const contact = getLiveChatContactPayload();
     const rawMsg = (msgEl ? msgEl.value.trim() : "") || offlineCfg.defaultMsg || "Готово, оставил(а) отзыв";
+    const packedMsg = `Email: ${emailVal} | ${rawMsg}`;
     const params = new URLSearchParams();
     params.set(offlineCfg.fields.key, contact.keyLabel);
     params.set(offlineCfg.fields.name, avitoName);
-    params.set(offlineCfg.fields.message, rawMsg);
+    params.set(offlineCfg.fields.message, packedMsg);
 
     try {
       await fetch(offlineCfg.actionUrl, {
@@ -3128,6 +3138,7 @@
         body: params.toString(),
       });
       state.offlineChatSent = true;
+      if (successEmailEl) successEmailEl.textContent = emailVal;
       if (formEl) formEl.hidden = true;
       if (successEl) successEl.hidden = false;
     } catch {

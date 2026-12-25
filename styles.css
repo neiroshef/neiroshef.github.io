@@ -3868,6 +3868,23 @@ a:hover {
   color: var(--text-muted);
 }
 
+.b3-unlock-tip {
+  margin: 12px 0 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.24);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+[data-theme="light"] .b3-unlock-tip {
+  background: rgba(16, 185, 129, 0.07);
+  border-color: rgba(16, 185, 129, 0.28);
+  color: var(--text);
+}
+
 .b3-code-form {
   display: flex;
   flex-wrap: wrap;
