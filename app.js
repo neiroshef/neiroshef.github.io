@@ -437,7 +437,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetchWithTimeout("vault-core.enc?v=75", { cache: "no-cache" }, 15000);
+      const coreResp = await fetchWithTimeout("vault-core.enc?v=76", { cache: "no-cache" }, 15000);
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -1612,7 +1612,7 @@
       <div class="review-banner">
         <div>
           <h3>Всё получилось и нейросети заработали?</h3>
-          <p>Буду очень благодарен за пару слов в отзыве: зайдите на <strong>Авито</strong> (перед отправкой отзыва выключите VPN) → <strong>наш чат с Дмитрием НейроШефом или раздел «Заказы»</strong> и нажмите «Оставить отзыв» прямо под заказом. Если захотите добавить фото — прикрепите, пожалуйста, готовую сгенерированную картинку, а не скриншот браузера 🙂</p>
+          <p>Буду очень благодарен за пару слов о ваших впечатлениях на <strong>Авито</strong> (в нашем чате с Дмитрием НейроШефом или в разделе «Заказы» под заказом) 🙂 А за отзыв вас ждёт ещё одна бесплатная ИИ-платформа в разделе «Секретный бонус».</p>
         </div>
         <button type="button" class="btn btn-primary" data-jump-tab="bonuses" data-jump-sub="secret">🎁 Секретный бонус →</button>
       </div>
