@@ -437,7 +437,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetchWithTimeout("vault-core.enc?v=72", { cache: "no-cache" }, 15000);
+      const coreResp = await fetchWithTimeout("vault-core.enc?v=73", { cache: "no-cache" }, 15000);
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -3115,7 +3115,7 @@
     const digitsOnly = contactVal.replace(/[\s\-\(\)]/g, "");
     const isTgPhone = /^\+?[78]\d{10}$/.test(digitsOnly);
     if (!contactVal || (!isEmail && !isTgNick && !tgLinkMatch && !isTgPhone)) {
-      showFormErr("Укажите ваш Telegram (@ник или номер телефона) либо Email — куда прислать VIP-код.");
+      showFormErr("Укажите любой один контакт: Telegram (@ник или номер) либо Email — куда прислать VIP-код.");
       if (emailEl) emailEl.focus();
       return;
     }
