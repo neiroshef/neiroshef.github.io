@@ -437,7 +437,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetchWithTimeout("vault-core.enc?v=74", { cache: "no-cache" }, 15000);
+      const coreResp = await fetchWithTimeout("vault-core.enc?v=75", { cache: "no-cache" }, 15000);
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -1085,12 +1085,13 @@
 
   function renderStageBlockRescue(st) {
     const br = st && st.blockRescue;
-    if (!br || !br.summary || !Array.isArray(br.steps) || !br.steps.length) return "";
+    const steps = (br && br.byDevice && br.byDevice[state.device]) || (br && br.steps);
+    if (!br || !br.summary || !Array.isArray(steps) || !steps.length) return "";
     return `
       <details class="stage-block-rescue">
         <summary class="stage-block-rescue-sum">${escapeHtml(br.summary)}</summary>
         <div class="stage-block-rescue-body">
-          ${br.steps.map((s) => `<p>${s}</p>`).join("")}
+          ${steps.map((s) => `<p>${s}</p>`).join("")}
         </div>
       </details>
     `;
@@ -1098,7 +1099,8 @@
 
   function renderStageCriticalRules(st) {
     const cr = st && st.criticalRules;
-    if (!cr || !Array.isArray(cr.items) || !cr.items.length) return "";
+    const items = (cr && cr.byDevice && cr.byDevice[state.device]) || (cr && cr.items);
+    if (!cr || !Array.isArray(items) || !items.length) return "";
     const isStop = cr.variant === "stop";
     return `
       <div class="stage-rules-card${isStop ? " is-stop-rules" : ""}" role="note" aria-label="${escapeHtml(cr.title)}">
@@ -1107,7 +1109,7 @@
           <h3 class="stage-rules-title">${escapeHtml(cr.title)}</h3>
         </div>
         <div class="stage-rules-grid">
-          ${cr.items
+          ${items
             .map(
               (item) => `
                 <div class="stage-rule-item">
