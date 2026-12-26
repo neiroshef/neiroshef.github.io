@@ -437,7 +437,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetchWithTimeout("vault-core.enc?v=71", { cache: "no-cache" }, 15000);
+      const coreResp = await fetchWithTimeout("vault-core.enc?v=72", { cache: "no-cache" }, 15000);
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -3108,9 +3108,14 @@
       return;
     }
 
-    const emailVal = emailEl ? emailEl.value.trim() : "";
-    if (!emailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailVal)) {
-      showFormErr("Укажите, пожалуйста, корректный Email, куда прислать VIP-код.");
+    const contactVal = emailEl ? emailEl.value.trim() : "";
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contactVal);
+    const isTgNick = /^@[a-zA-Z0-9_]{4,32}$/.test(contactVal);
+    const tgLinkMatch = contactVal.match(/^(?:https?:\/\/)?(?:t\.me|telegram\.me)\/([a-zA-Z0-9_]{4,32})\/?$/i);
+    const digitsOnly = contactVal.replace(/[\s\-\(\)]/g, "");
+    const isTgPhone = /^\+?[78]\d{10}$/.test(digitsOnly);
+    if (!contactVal || (!isEmail && !isTgNick && !tgLinkMatch && !isTgPhone)) {
+      showFormErr("Укажите ваш Telegram (@ник или номер телефона) либо Email — куда прислать VIP-код.");
       if (emailEl) emailEl.focus();
       return;
     }
@@ -3130,7 +3135,15 @@
 
     const contact = getLiveChatContactPayload();
     const rawMsg = (msgEl ? msgEl.value.trim() : "") || offlineCfg.defaultMsg || "Готово, оставил(а) отзыв";
-    const packedMsg = `Email: ${emailVal} | ${rawMsg}`;
+    const formattedContact = isEmail
+      ? `Email: ${contactVal}`
+      : isTgNick
+      ? `TG: ${contactVal}`
+      : tgLinkMatch
+      ? `TG: @${tgLinkMatch[1]}`
+      : `TG тел: ${contactVal}`;
+    const displayContact = tgLinkMatch ? `@${tgLinkMatch[1]}` : contactVal;
+    const packedMsg = `${formattedContact} | ${rawMsg}`;
     const params = new URLSearchParams();
     params.set(offlineCfg.fields.key, contact.keyLabel);
     params.set(offlineCfg.fields.name, avitoName);
@@ -3144,7 +3157,7 @@
         body: params.toString(),
       });
       state.offlineChatSent = true;
-      if (successEmailEl) successEmailEl.textContent = emailVal;
+      if (successEmailEl) successEmailEl.textContent = displayContact;
       if (formEl) formEl.hidden = true;
       if (successEl) successEl.hidden = false;
     } catch {

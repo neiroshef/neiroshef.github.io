@@ -290,7 +290,7 @@
 
         <form class="offline-chat-form" id="offlineChatForm" novalidate>
           <div class="offline-chat-notice">
-            Сейчас я не в сети — оставьте заявку здесь, и как только зайду онлайн, проверю и перешлю ваш персональный <strong>VIP-код</strong> на указанный Email.
+            Сейчас я не в сети — оставьте заявку здесь, и как только зайду онлайн, проверю и перешлю ваш персональный <strong>VIP-код</strong> в Telegram или на Email.
           </div>
 
           <div class="offline-chat-field">
@@ -307,15 +307,16 @@
           </div>
 
           <div class="offline-chat-field">
-            <label class="offline-chat-label" for="offlineChatEmailInput">Ваш Email (куда прислать VIP-код)</label>
+            <label class="offline-chat-label" for="offlineChatEmailInput">Ваш Telegram или Email (куда прислать VIP-код)</label>
             <input
-              type="email"
+              type="text"
               id="offlineChatEmailInput"
               class="offline-chat-input"
-              placeholder="Например: name@mail.ru"
+              placeholder="@ваш_ник или name@mail.ru"
               maxlength="120"
-              autocomplete="email"
-              inputmode="email"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
               required
             />
           </div>
@@ -338,7 +339,7 @@
           </button>
 
           <p class="offline-chat-alt-note">
-            Почта нужна только для отправки VIP-кода · без рассылок · ключ кабинета прикрепится автоматически.
+            Контакт нужен только для отправки VIP-кода · без рассылок · ключ кабинета прикрепится автоматически.
           </p>
         </form>
 
@@ -346,7 +347,7 @@
           <div class="offline-chat-success-ico" aria-hidden="true">✓</div>
           <div class="offline-chat-success-title">Заявка отправлена!</div>
           <p class="offline-chat-success-text">
-            Дмитрий получил вашу заявку. Как только он зайдёт в сеть — проверит и перешлёт ваш персональный <strong>VIP-код</strong> на Email <strong id="offlineChatSuccessEmail"></strong> (на всякий случай загляните и в папку «Спам»).
+            Дмитрий получил вашу заявку. Как только он зайдёт в сеть — проверит и перешлёт ваш персональный <strong>VIP-код</strong> на <strong id="offlineChatSuccessEmail"></strong> (если указали Email, на всякий случай проверьте и папку «Спам»).
           </p>
           <button type="button" class="btn btn-primary offline-chat-submit" id="offlineChatDoneBtn">Понятно, закрыть</button>
         </div>
@@ -404,6 +405,6 @@
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=98"></script>
+  <script src="app.js?v=99"></script>
 </body>
 </html>
