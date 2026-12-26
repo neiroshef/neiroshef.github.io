@@ -437,7 +437,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetchWithTimeout("vault-core.enc?v=73", { cache: "no-cache" }, 15000);
+      const coreResp = await fetchWithTimeout("vault-core.enc?v=74", { cache: "no-cache" }, 15000);
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -1062,11 +1062,37 @@
   function renderStagePrimaryAction(st) {
     const act = st && st.primaryAction;
     if (!act || !act.url) return "";
+    const mob = act.mobileApps && act.mobileApps[state.device];
+    if (mob && mob.url) {
+      return `
+        <div class="stage-primary-cta is-mobile-app-first">
+          ${mob.badge ? `<span class="stage-cta-badge">${escapeHtml(mob.badge)}</span>` : ""}
+          <div class="stage-cta-btns">
+            <a class="btn btn-primary stage-primary-btn" href="${escapeHtml(mob.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(mob.label)}</a>
+            <a class="btn btn-outline stage-secondary-btn" href="${escapeHtml(act.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(mob.secondaryLabel || act.label)}</a>
+          </div>
+          ${mob.note ? `<span class="stage-primary-note">${escapeHtml(mob.note)}</span>` : ""}
+        </div>
+      `;
+    }
     return `
       <div class="stage-primary-cta">
         <a class="btn btn-primary stage-primary-btn" href="${escapeHtml(act.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(act.label)}</a>
         ${act.note ? `<span class="stage-primary-note">${escapeHtml(act.note)}</span>` : ""}
       </div>
+    `;
+  }
+
+  function renderStageBlockRescue(st) {
+    const br = st && st.blockRescue;
+    if (!br || !br.summary || !Array.isArray(br.steps) || !br.steps.length) return "";
+    return `
+      <details class="stage-block-rescue">
+        <summary class="stage-block-rescue-sum">${escapeHtml(br.summary)}</summary>
+        <div class="stage-block-rescue-body">
+          ${br.steps.map((s) => `<p>${s}</p>`).join("")}
+        </div>
+      </details>
     `;
   }
 
@@ -1222,7 +1248,7 @@
     const rulesCard = renderStageCriticalRules(st);
     const extraTop =
       st.id === "stage-1"
-        ? `${rulesCard}${primaryCta}${renderStageDeviceHint("stage-1")}`
+        ? `${rulesCard}${primaryCta}${renderStageBlockRescue(st)}${renderStageDeviceHint("stage-1")}`
         : st.id === "stage-2"
         ? `${primaryCta}${rulesCard}${renderStageDeviceHint("stage-2")}${renderSavedEmailQuickBar()}${renderStage2VpnStrip()}`
         : primaryCta;
