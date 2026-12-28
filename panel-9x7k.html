@@ -187,12 +187,16 @@
             <div style="font-size:12.5px;color:var(--text-2)" id="latestKeyMeta"></div>
           </div>
           <div class="row issued-actions">
-            <button class="btn btn-primary btn-sm" id="copyFullMsgBtn">📋 Сообщение для Авито</button>
+            <button class="btn btn-primary btn-sm" id="copyPart1Btn">📋 Сообщение 1 (выдача)</button>
+            <button class="btn btn-outline btn-sm" id="copyPart2Btn">💬 Сообщение 2 (в чат)</button>
             <button class="btn btn-outline btn-sm" id="copyShortMsgBtn">🔗 Ссылка + ключ</button>
             <button class="btn btn-outline btn-sm" id="copyOnlyKeyBtn">🔑 Ключ</button>
           </div>
         </div>
+        <div style="font-size:11.5px;color:var(--primary-text);font-weight:700;margin-top:4px">ЧАСТЬ 1 · В «ОТПРАВИТЬ ЦИФРОВОЙ ПРОДУКТ» <span id="part1Len" style="color:var(--muted);font-weight:600"></span></div>
         <pre class="msg-pre" id="latestMsgPreview"></pre>
+        <div style="font-size:11.5px;color:var(--primary-text);font-weight:700;margin-top:4px">ЧАСТЬ 2 · ОТДЕЛЬНЫМ СООБЩЕНИЕМ В ЧАТ <span id="part2Len" style="color:var(--muted);font-weight:600"></span></div>
+        <pre class="msg-pre" id="latestMsgPreview2"></pre>
       </div>
     </div>
 
@@ -272,7 +276,7 @@
         return { ...rec, status: ov.status || rec.status, note: ov.note !== undefined ? ov.note : rec.note, issuedAt: ov.issuedAt || "" };
       }
 
-      function buildFullAvitoMsg(code) {
+      function buildAvitoPart1(code) {
         const base = PORTAL_URL.endsWith("/") ? PORTAL_URL.slice(0, -1) : PORTAL_URL;
         return [
           "Спасибо за покупку! 🎉",
@@ -287,8 +291,12 @@
           "2. На Шаге 1 (создание почты) полностью выключите VPN - иначе сервис выдаст ошибку блокировки.",
           "3. Если вылезла ошибка - не нажимайте кнопку 5 раз подряд (сработает пауза на попытки), а сразу посмотрите подсказку на странице или напишите сюда.",
           "",
-          "Внутри вас ждут короткая видеоинструкция, 3 простых шага запуска под iPhone, Android или ПК, интерактивная студия на 10 000 промптов для ИИ с конструктором и бонусы по фото и видео.",
-          "",
+          "Внутри вас ждут подробная видеоинструкция, 3 простых шага запуска под iPhone, Android или ПК, интерактивная студия на 10 000 промптов с конструктором и дополнительные ИИ-площадки для фото и видео."
+        ].join("\n");
+      }
+
+      function buildAvitoPart2() {
+        return [
           "💬 Если возникнут вопросы - в правом нижнем углу кабинета есть встроенный \"Помощник\" (отвечает 24/7), либо просто напишите сюда в чат.",
           "",
           "💡 Небольшая просьба: если где-то застрянете, не спешите сразу нажимать \"Есть проблема / Открыть спор\" - здесь я помогу довести все до результата, тогда как в случае открытия спора этот процесс затянется на несколько дней 🙂"
@@ -377,7 +385,8 @@
           const [lbl, cls] = labels[r.status] || [r.status, "b-free"];
           const acts = r.role === "owner"
             ? '<button class="btn btn-outline btn-sm" data-copy-code="' + r.code + '">Ключ</button>'
-            : '<button class="btn btn-outline btn-sm" data-copy-msg="' + r.code + '">Текст</button> '
+            : '<button class="btn btn-outline btn-sm" data-copy-msg="' + r.code + '">Ч.1</button> '
+              + '<button class="btn btn-outline btn-sm" data-copy-msg2="1">Ч.2</button> '
               + (r.status === "revoked"
                 ? '<button class="btn btn-outline btn-sm" data-restore="' + r.code + '">Вернуть</button>'
                 : '<button class="btn btn-danger btn-sm" data-revoke="' + r.code + '">Отозвать</button>');
@@ -433,7 +442,12 @@
         $("#buyerNoteInput").value = "";
         $("#latestKeyCode").textContent = nextFree.code;
         $("#latestKeyMeta").textContent = note + " · #" + nextFree.seq + " · " + now;
-        $("#latestMsgPreview").textContent = buildFullAvitoMsg(nextFree.code);
+        const p1 = buildAvitoPart1(nextFree.code);
+        const p2 = buildAvitoPart2();
+        $("#latestMsgPreview").textContent = p1;
+        $("#latestMsgPreview2").textContent = p2;
+        $("#part1Len").textContent = "(" + p1.length + " симв.)";
+        $("#part2Len").textContent = "(" + p2.length + " симв.)";
         $("#latestIssuedBox").hidden = false;
         activeFilter = "issued";
         document.querySelectorAll("#filterTabs .tab").forEach(t => t.classList.toggle("active", t.dataset.filter === "issued"));
@@ -441,7 +455,8 @@
         toast("Ключ " + nextFree.code + " выдан!");
       });
 
-      $("#copyFullMsgBtn").addEventListener("click", () => { if (lastIssued) copyText(buildFullAvitoMsg(lastIssued), "Сообщение для Авито скопировано!"); });
+      $("#copyPart1Btn").addEventListener("click", () => { if (lastIssued) copyText(buildAvitoPart1(lastIssued), "Сообщение 1 (выдача) скопировано!"); });
+      $("#copyPart2Btn").addEventListener("click", () => { copyText(buildAvitoPart2(), "Сообщение 2 (в чат) скопировано!"); });
       $("#copyShortMsgBtn").addEventListener("click", () => { if (lastIssued) copyText(buildShortAvitoMsg(lastIssued), "Ссылка и ключ скопированы!"); });
       $("#copyOnlyKeyBtn").addEventListener("click", () => { if (lastIssued) copyText(lastIssued, "Ключ скопирован!"); });
 
@@ -460,7 +475,9 @@
         const c = e.target.closest("[data-copy-code]");
         if (c) return copyText(c.dataset.copyCode, "Ключ скопирован!");
         const m = e.target.closest("[data-copy-msg]");
-        if (m) return copyText(buildFullAvitoMsg(m.dataset.copyMsg), "Сообщение для Авито скопировано!");
+        if (m) return copyText(buildAvitoPart1(m.dataset.copyMsg), "Сообщение 1 (выдача) скопировано!");
+        const m2 = e.target.closest("[data-copy-msg2]");
+        if (m2) return copyText(buildAvitoPart2(), "Сообщение 2 (в чат) скопировано!");
         const rev = e.target.closest("[data-revoke]");
         if (rev) {
           const code = rev.dataset.revoke;
