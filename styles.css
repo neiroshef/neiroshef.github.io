@@ -3849,6 +3849,24 @@ a:hover {
   vertical-align: 0.04em;
 }
 
+.b3-outline-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 2px;
+  vertical-align: -2px;
+}
+
+.b3-outline-stars svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  display: block;
+}
+
 [data-theme="light"] .b3-gold-stars {
   color: #d97706;
 }
