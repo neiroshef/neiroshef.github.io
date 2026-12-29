@@ -437,7 +437,7 @@
 
       const masterCryptoKey = await unwrapMasterKey(code, wrapped, keysData.iters || 100000);
 
-      const coreResp = await fetchWithTimeout("vault-core.enc?v=79", { cache: "no-cache" }, 15000);
+      const coreResp = await fetchWithTimeout("vault-core.enc?v=80", { cache: "no-cache" }, 15000);
       if (!coreResp.ok) throw new Error("Не удалось загрузить защищённые данные кабинета.");
       const coreDecrypted = await decryptVaultBytes(masterCryptoKey, await coreResp.arrayBuffer());
       const core = JSON.parse(new TextDecoder("utf-8").decode(coreDecrypted));
@@ -2643,7 +2643,7 @@
     updateBonusNavBadge();
   }
 
-  // ==================== SMART RUSSIAN NLU CHAT ASSISTANT (PRO OFFLINE ENGINE) ====================
+  // ==================== SMART RUSSIAN NLU CHAT ASSISTANT (PRO OFFLINE ENGINE v3) ====================
   const RU_STOPWORDS = new Set([
     "и", "в", "во", "на", "с", "со", "по", "к", "ко", "от", "до", "за", "из", "у", "о", "об",
     "а", "но", "или", "ли", "же", "бы", "то", "это", "что", "как", "где", "когда", "чем",
@@ -2653,7 +2653,21 @@
     "просто", "подскажите", "помогите", "помоги", "здравствуйте", "привет", "добрый", "день",
     "вечер", "пожалуйста", "скажи", "скажите", "вопрос", "такой", "такая", "такие", "очень",
     "нужно", "надо", "хочу", "могу", "можно", "будет", "есть", "был", "была", "было", "стало",
-    "делать", "сделать", "почему", "зачем", "какой", "какая", "какие", "куда", "откуда", "хэлп", "help"
+    "делать", "сделать", "почему", "зачем", "какой", "какая", "какие", "куда", "откуда", "хэлп", "help",
+    // Conversational buyer filler (improves precision on long messy messages)
+    "дмитрий", "дима", "здрасте", "драсте", "приветик", "доброго", "утро", "утра", "вечера", "ночь", "ночи",
+    "спасибо", "спасибочки", "благодарю", "извините", "простите", "сорри", "плиз", "пж", "пжлст", "пожалуста",
+    "вообще", "вообщем", "вобще", "короч", "типа", "вроде", "значит", "потому", "честно", "реально", "прям", "прямо",
+    "теперь", "сейчас", "сегодня", "вчера", "завтра", "уже", "тоже", "даже", "опять", "снова", "сразу", "потом",
+    "далее", "дальше", "подскажи", "объясни", "объясните", "расскажи", "расскажите", "посоветуй", "посоветуйте",
+    "посмотрите", "гляньте", "фиг", "фига", "нифига", "имею", "ввиду", "смысле", "пытаюсь", "пробую", "пробовал",
+    "пробовала", "делаю", "сделал", "сделала", "пишет", "выдает", "выскакивает", "вылезает", "показывает", "говорит",
+    "думаю", "понял", "поняла", "может", "нужен", "нужна", "нужны", "хотел", "хотела", "хочется", "буду", "быть",
+    "стать", "весь", "вся", "всего", "раз", "раза", "дня", "дней", "время", "себя",
+    "тебя", "вас", "вам", "тебе", "них", "ней", "ним", "этот", "эта", "эти", "того", "этого", "чему", "кому",
+    "чего", "кого", "чтото", "както", "ктото", "почемуто", "никак", "совсем", "сильно", "часто", "иногда",
+    "всегда", "обычно", "пока", "лишь", "только", "хоть", "хотя", "ведь", "разве", "неужели", "ладно",
+    "ок", "окей", "ага", "угу", "эээ", "ммм", "ребят", "здесь", "штука", "штуке"
   ]);
 
   const VAGUE_ONLY_WORDS = new Set([
@@ -2675,6 +2689,9 @@
     return String(str || "")
       .toLowerCase()
       .replace(/ё/g, "е")
+      .replace(/([a-z])['’`]([a-z])/g, "$1$2")
+      .replace(/[/_|]+/g, " ")
+      .replace(/([a-z])\.(?=[a-z])/g, "$1 ")
       .replace(/[^\p{L}\p{N}+:.\-\s]/gu, " ")
       .replace(/(^|\s)[.\-:]+|[.\-:]+($|\s)/g, " ")
       .replace(/\s+/g, " ")
@@ -2913,10 +2930,15 @@
     const qTerms = [...qt.stems, ...qt.bigrams];
     const hasJoinedLongWord = qt.raw.some((w) => w.length >= 11 && !idx.idf.has(asstStem(w)));
     const qTris = qt.norm.length >= 6 ? asstMakeTrigrams(qt.norm) : null;
+    const mentionsPc = /(^|\s)(пк|комп|компьютер\p{L}*|ноут\p{L}*|windows|винд\p{L}*|mac|макбук\p{L}*)(\s|$)/u.test(qt.norm);
+    const mentionsPhone = /(^|\s)(телефон\p{L}*|айфон\p{L}*|iphone|ios|андроид\p{L}*|android|смартфон\p{L}*|самсунг\p{L}*|сяоми|хуавей)(\s|$)/u.test(qt.norm);
+    const mentionsWhitelist = /(бел\p{L}*\s+спис|whitelist|глуш|мобил\p{L}*\s+интернет)/u.test(qt.norm);
+    const activeDev = state && state.device ? state.device : "";
     const results = [];
 
     for (const doc of idx.docs) {
       let score = 0;
+      let kwPhraseHits = 0;
 
       // 1. Exact or strong phrase match on canonical question & aliases
       if (doc.qNorm === qt.norm) {
@@ -2925,20 +2947,23 @@
         score += 110;
       } else {
         if (qt.norm.length >= 6 && (doc.qNorm.includes(qt.norm) || qt.norm.includes(doc.qNorm))) {
-          score += 26;
+          score += 28;
+          kwPhraseHits++;
         }
         for (const al of doc.aliasNorms) {
           if (al.length >= 6 && qt.norm.length >= 6 && (al.includes(qt.norm) || qt.norm.includes(al))) {
-            score += 22;
+            score += 24;
+            kwPhraseHits++;
             break;
           }
         }
       }
 
-      // 2. Multi-word keyword phrase match
+      // 2. Multi-word keyword phrase match (stronger boost for specific 15+ char error phrases)
       for (const phr of doc.kwPhrases) {
         if (qt.norm.includes(phr)) {
-          score += 19;
+          score += phr.length >= 15 ? 32 : 19;
+          kwPhraseHits++;
         }
       }
 
@@ -2995,7 +3020,7 @@
       }
 
       // 4. Character 3-gram similarity rescue for joined words (no spaces) or extreme typos
-      if (qTris && qTris.size >= 4 && (hasJoinedLongWord || matchedCount === 0)) {
+      if (qTris && qTris.size >= 4 && (hasJoinedLongWord || (matchedCount === 0 && kwPhraseHits === 0))) {
         let overlap = 0;
         qTris.forEach((g) => {
           if (doc.triSet.has(g)) overlap++;
@@ -3007,14 +3032,30 @@
         }
       }
 
-      if (score > 0 && qTerms.length > 0) {
-        const coverage = Math.min(1, matchedCount / qTerms.length);
+      if (score > 0 && (qTerms.length > 0 || kwPhraseHits > 0)) {
+        const effLen = qTerms.length <= 6 ? Math.max(1, qTerms.length) : 6 + (qTerms.length - 6) * 0.32;
+        const coverage = Math.min(1, (matchedCount + kwPhraseHits * 1.35) / effLen);
         let mult = 0.72 + 0.68 * coverage;
-        if (qTerms.length >= 3 && matchedCount <= 1.05 && score < 50) {
+        if (qTerms.length >= 3 && matchedCount <= 1.05 && kwPhraseHits === 0 && score < 50) {
           mult *= 0.22;
-        } else if (qTerms.length >= 4 && kwHits === 0 && coverage < 0.52 && score < 50) {
+        } else if (qTerms.length >= 4 && kwHits === 0 && kwPhraseHits === 0 && coverage < 0.48 && score < 50) {
           mult *= 0.28;
         }
+
+        // Gentle device-context relevance boost (explicit query mention overrides activeDev)
+        const docIsPc = doc.kwStems.has("pc") || doc.kwStems.has("window") || doc.kwStems.has("windows");
+        const docIsIphone = doc.kwStems.has("iphone") || doc.kwStems.has("io") || doc.kwStems.has("ios");
+        const docIsWhitelist = doc.kwStems.has("whitelist");
+        if (mentionsPc && !mentionsPhone) {
+          if (docIsPc) mult *= 1.16;
+          else if ((docIsIphone && !docIsPc) || (docIsWhitelist && !mentionsWhitelist)) mult *= 0.82;
+        } else if (mentionsPhone && !mentionsPc) {
+          if (docIsIphone && /айфон|iphone|ios/i.test(qt.norm)) mult *= 1.12;
+        } else if (!mentionsPc && !mentionsPhone && activeDev) {
+          if (activeDev === "pc" && docIsPc) mult *= 1.06;
+          else if (activeDev === "iphone" && docIsIphone) mult *= 1.06;
+        }
+
         score *= mult;
         results.push({ item: doc.item, score, coverage });
       }
@@ -3528,6 +3569,79 @@
     }
   }
 
+  function renderAssistantCategoryChipsHtml(labelText = "Выберите раздел, чтобы найти решение за 2 клика:") {
+    const idx = state.assistantIdx;
+    if (!idx || !idx.kb || !Array.isArray(idx.kb.categories)) return "";
+    const btns = idx.kb.categories
+      .map(
+        (c) =>
+          `<button type="button" class="asst-chip asst-chip-cat" data-asst-cat="${escapeHtml(c.id)}">${c.icon} ${escapeHtml(c.label)}</button>`
+      )
+      .join("");
+    return `
+      <div class="asst-chips">
+        ${labelText ? `<div class="asst-chips-label">${escapeHtml(labelText)}</div>` : ""}
+        ${btns}
+      </div>
+    `;
+  }
+
+  function appendAssistantCategoriesMessage(introText = "Выберите нужный раздел — я сразу покажу все готовые решения по нему:") {
+    const box = $("#assistantMessages");
+    const idx = state.assistantIdx;
+    if (!box || !idx) return;
+    box.insertAdjacentHTML(
+      "beforeend",
+      `
+        <div class="asst-msg bot">
+          <div class="asst-bubble">${escapeHtml(introText)}</div>
+          ${renderAssistantCategoryChipsHtml("")}
+        </div>
+      `
+    );
+    scrollAssistantToLatestBot();
+  }
+
+  function appendAssistantCategoryTopics(catId, showAll = false) {
+    const box = $("#assistantMessages");
+    const idx = state.assistantIdx;
+    if (!box || !idx) return;
+    const cat = idx.catMap.get(catId);
+    if (!cat) return;
+    const allItems = (idx.kb.items || []).filter((it) => it.cat === catId);
+    const list = showAll ? allItems : allItems.slice(0, 8);
+    const restCount = allItems.length - list.length;
+    const chipsHtml = list
+      .map((it) => `<button type="button" class="asst-chip" data-asst-id="${escapeHtml(it.id)}">${escapeHtml(it.q)}</button>`)
+      .join("");
+    const moreBtn =
+      restCount > 0
+        ? `<button type="button" class="asst-chip asst-chip-accent" data-asst-cat-all="${escapeHtml(catId)}">Показать ещё темы раздела (+${restCount}) →</button>`
+        : "";
+    const backBtn = `<button type="button" class="asst-chip asst-chip-muted" data-asst-show-cats="1">↩️ Другой раздел</button>`;
+    const avitoHint = isHolidayNoticeActive()
+      ? "Если вашей ситуации точно нет в списке — опишите её 3–5 словами в поле ниже (или приложите скриншот в чат Авито; в праздничные дни до 8 января ответы в чате идут с паузой, а здесь решения работают 24/7)."
+      : "Если вашей ситуации точно нет в списке — опишите её 3–5 словами в поле ниже или пришлите скриншот экрана в чат на Авито.";
+    box.insertAdjacentHTML(
+      "beforeend",
+      `
+        <div class="asst-msg bot">
+          <div class="asst-bubble">
+            <div class="asst-answer-cat">${cat.icon} ${escapeHtml(cat.label)}</div>
+            <div>Выберите подходящий вопрос ниже — сразу откроется пошаговое решение:</div>
+            <div class="asst-cat-hint">${avitoHint}</div>
+          </div>
+          <div class="asst-chips">
+            ${chipsHtml}
+            ${moreBtn}
+            ${backBtn}
+          </div>
+        </div>
+      `
+    );
+    scrollAssistantToLatestBot();
+  }
+
   function resetAssistantChat() {
     const box = $("#assistantMessages");
     const asst = state.core && state.core.assistant;
@@ -3542,7 +3656,10 @@
     box.innerHTML = `
       <div class="asst-msg bot">
         <div class="asst-bubble">${asst.meta.greeting}</div>
-        <div class="asst-chips">${chipsHtml}</div>
+        <div class="asst-chips">
+          ${chipsHtml}
+          <button type="button" class="asst-chip asst-chip-accent" data-asst-show-cats="1">🧭 Выбрать тему по разделам →</button>
+        </div>
       </div>
     `;
     const bar = $("#assistantSuggestBar");
@@ -3672,7 +3789,10 @@
           `
             <div class="asst-msg bot">
               <div class="asst-bubble">${idx.kb.meta.vaguePromptHtml}</div>
-              <div class="asst-chips">${vChips}</div>
+              <div class="asst-chips">
+                ${vChips}
+                <button type="button" class="asst-chip asst-chip-accent" data-asst-show-cats="1">🧭 Или выбрать по разделам →</button>
+              </div>
             </div>
           `
         );
@@ -3695,12 +3815,13 @@
           `
             <div class="asst-msg bot">
               <div class="asst-bubble">${idx.kb.meta.fallbackHtml}</div>
-              ${closeChips ? `<div class="asst-chips"><div class="asst-chips-label">Возможно, подойдёт одна из этих тем:</div>${closeChips}</div>` : ""}
+              ${closeChips ? `<div class="asst-chips"><div class="asst-chips-label">Близкие темы:</div>${closeChips}</div>` : ""}
+              ${renderAssistantCategoryChipsHtml("Или выберите нужный раздел — найдём решение за 2 клика:")}
             </div>
           `
         );
       } else {
-        const isAmbiguous = top.score < 22 || (second && second.score >= top.score * 0.72);
+        const isAmbiguous = top.score < 26 || (second && second.score >= top.score * 0.68);
         const alts = isAmbiguous ? hits.slice(1, 4).filter((h) => h.score >= 6.5).map((h) => h.item) : [];
         box.insertAdjacentHTML("beforeend", buildBotAnswerHtml(top.item, alts));
       }
@@ -3936,6 +4057,12 @@
     if (asstFab) asstFab.addEventListener("click", () => setAssistantOpen(true));
     const asstClose = $("#assistantCloseBtn");
     if (asstClose) asstClose.addEventListener("click", () => setAssistantOpen(false));
+    const asstTopics = $("#assistantTopicsBtn");
+    if (asstTopics) {
+      asstTopics.addEventListener("click", () => {
+        appendAssistantCategoriesMessage("Все разделы помощи — выберите нужный, чтобы увидеть готовые решения:");
+      });
+    }
     const asstReset = $("#assistantResetBtn");
     if (asstReset) {
       asstReset.addEventListener("click", () => {
@@ -4256,6 +4383,24 @@
         return;
       }
 
+      const asstShowCatsBtn = e.target.closest("[data-asst-show-cats]");
+      if (asstShowCatsBtn) {
+        appendAssistantCategoriesMessage("Выберите раздел — покажу главные решения по нему за 1 клик:");
+        return;
+      }
+
+      const asstCatBtn = e.target.closest("[data-asst-cat]");
+      if (asstCatBtn) {
+        appendAssistantCategoryTopics(asstCatBtn.dataset.asstCat, false);
+        return;
+      }
+
+      const asstCatAllBtn = e.target.closest("[data-asst-cat-all]");
+      if (asstCatAllBtn) {
+        appendAssistantCategoryTopics(asstCatAllBtn.dataset.asstCatAll, true);
+        return;
+      }
+
       const asstFbBtn = e.target.closest("[data-asst-fb]");
       if (asstFbBtn) {
         const row = asstFbBtn.closest(".asst-fb-row");
@@ -4264,7 +4409,12 @@
           row.innerHTML =
             val === "yes"
               ? `<span>Отлично! Рад был помочь 🙂</span>`
-              : `<span>Попробуйте уточнить вопрос в поле ниже или напишите Дмитрию в чат на Авито со скриншотом — он поможет лично!</span>`;
+              : `<span>Понял, подберём точное решение за 2 клика 👇</span>`;
+        }
+        if (val === "no") {
+          appendAssistantCategoriesMessage(
+            "Уточните вопрос в 3–4 словах в поле ниже или выберите нужный раздел — сразу покажу все решения по нему:"
+          );
         }
         return;
       }
@@ -4571,17 +4721,21 @@
   }
 
   // ==================== HOLIDAY NOTICE (AUTO-EXPIRING 2027-01-08 12:00 MSK) ====================
+  const HOLIDAY_EXPIRES_AT = new Date("2027-01-08T12:00:00+03:00").getTime();
+  function isHolidayNoticeActive() {
+    return Date.now() < HOLIDAY_EXPIRES_AT;
+  }
+
   function initHolidayNotice() {
     const wrap = $("#holidayNoticeWrap");
     if (!wrap) return;
-    const EXPIRES_AT = new Date("2027-01-08T12:00:00+03:00").getTime();
     const DISMISS_KEY = "ns_ny2027_notice_dismissed_v1";
     let dismissed = false;
     try {
       dismissed = localStorage.getItem(DISMISS_KEY) === "1";
     } catch {}
 
-    if (Date.now() < EXPIRES_AT && !dismissed) {
+    if (isHolidayNoticeActive() && !dismissed) {
       wrap.hidden = false;
     } else {
       wrap.hidden = true;
