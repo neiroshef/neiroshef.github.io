@@ -7,7 +7,7 @@
   <title>Закрытый кабинет · Дмитрий НейроШеф</title>
   <link rel="icon" type="image/png" href="favicon.png?v=3" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3" />
-  <link rel="stylesheet" href="styles.css?v=57" />
+  <link rel="stylesheet" href="styles.css?v=58" />
 </head>
 <body>
   <!-- In-App Browser Detector Banner (Avito / Messengers WebView) -->
@@ -127,6 +127,24 @@
         </div>
       </div>
     </header>
+
+    <!-- Temporary New Year / Christmas Holiday Schedule Notice (auto-expires 2027-01-08 12:00 MSK) -->
+    <div class="holiday-notice-wrap" id="holidayNoticeWrap" hidden>
+      <div class="holiday-notice" role="status" aria-live="polite">
+        <div class="holiday-notice-icon" aria-hidden="true">🎄</div>
+        <div class="holiday-notice-body">
+          <div class="holiday-notice-title">
+            <span>С наступающим Новым годом и Рождеством!</span>
+            <span class="holiday-notice-dates">30 дек — 7 янв</span>
+          </div>
+          <p class="holiday-notice-text">Личные консультации в чате Авито на каникулах работают в ограниченном праздничном режиме — в обычный график вернусь <strong>8 января</strong>. Сам ИИ-портал, видеоинструкции, студия на 10 000 промптов, выдача VIP-кодов по заявкам и встроенный <strong>«Помощник»</strong> работают без выходных 24/7.</p>
+        </div>
+        <div class="holiday-notice-actions">
+          <button type="button" class="holiday-notice-btn" id="holidayOpenAssistantBtn">💬 Помощник 24/7</button>
+          <button type="button" class="holiday-notice-close" id="holidayNoticeClose" title="Скрыть уведомление" aria-label="Скрыть уведомление">✕</button>
+        </div>
+      </div>
+    </div>
 
     <!-- Tab 1: Start & Access Guide -->
     <section id="tab-start" class="portal-tab active">
@@ -405,6 +423,6 @@
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=106"></script>
+  <script src="app.js?v=107"></script>
 </body>
 </html>

@@ -4570,10 +4570,46 @@
     document.body.style.overflow = "";
   }
 
+  // ==================== HOLIDAY NOTICE (AUTO-EXPIRING 2027-01-08 12:00 MSK) ====================
+  function initHolidayNotice() {
+    const wrap = $("#holidayNoticeWrap");
+    if (!wrap) return;
+    const EXPIRES_AT = new Date("2027-01-08T12:00:00+03:00").getTime();
+    const DISMISS_KEY = "ns_ny2027_notice_dismissed_v1";
+    let dismissed = false;
+    try {
+      dismissed = localStorage.getItem(DISMISS_KEY) === "1";
+    } catch {}
+
+    if (Date.now() < EXPIRES_AT && !dismissed) {
+      wrap.hidden = false;
+    } else {
+      wrap.hidden = true;
+    }
+
+    const closeBtn = $("#holidayNoticeClose");
+    if (closeBtn) {
+      closeBtn.addEventListener("click", () => {
+        wrap.hidden = true;
+        try {
+          localStorage.setItem(DISMISS_KEY, "1");
+        } catch {}
+      });
+    }
+
+    const asstBtn = $("#holidayOpenAssistantBtn");
+    if (asstBtn) {
+      asstBtn.addEventListener("click", () => {
+        setAssistantOpen(true);
+      });
+    }
+  }
+
   // ==================== BOOT ====================
   async function init() {
     initTheme();
     renderWebviewBanner();
+    initHolidayNotice();
     bindEvents();
 
     const params = new URLSearchParams(window.location.search);
